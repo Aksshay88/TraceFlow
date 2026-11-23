@@ -2,9 +2,12 @@ GO ?= go
 GOFMT ?= gofmt
 COMPOSE ?= docker compose
 WAIT_TIMEOUT ?= 120
+TRACEFLOW_INTEGRATION_BROKER ?= 127.0.0.1:19092
+TRACEFLOW_INTEGRATION_OTLP ?= 127.0.0.1:4317
+TRACEFLOW_INTEGRATION_DIAGNOSTICS ?= http://127.0.0.1:8081
 
 .DEFAULT_GOAL := check
-.PHONY: check fmt fmt-check lint test test-race build compose-check up down smoke
+.PHONY: check fmt fmt-check lint test test-race test-integration test-outage build compose-check up down smoke
 
 check: fmt-check lint test test-race build compose-check
 
@@ -24,6 +27,18 @@ test:
 test-race:
 	$(GO) test -race ./...
 
+test-integration:
+	TRACEFLOW_INTEGRATION_BROKER="$(TRACEFLOW_INTEGRATION_BROKER)" \
+	TRACEFLOW_INTEGRATION_OTLP="$(TRACEFLOW_INTEGRATION_OTLP)" \
+	TRACEFLOW_INTEGRATION_DIAGNOSTICS="$(TRACEFLOW_INTEGRATION_DIAGNOSTICS)" \
+	$(GO) test -count=1 -timeout=60s -v -run '^TestOTLPIngestion$$' ./tests/integration
+
+test-outage:
+	TRACEFLOW_INTEGRATION_OUTAGE=1 \
+	TRACEFLOW_INTEGRATION_OTLP="$(TRACEFLOW_INTEGRATION_OTLP)" \
+	TRACEFLOW_INTEGRATION_DIAGNOSTICS="$(TRACEFLOW_INTEGRATION_DIAGNOSTICS)" \
+	$(GO) test -count=1 -timeout=30s -v -run '^TestBrokerOutage$$' ./tests/integration
+
 build:
 	$(GO) build ./...
 
@@ -31,7 +46,7 @@ compose-check:
 	$(COMPOSE) config --quiet
 
 up:
-	$(COMPOSE) up -d --wait --wait-timeout $(WAIT_TIMEOUT)
+	$(COMPOSE) up -d --build --wait --wait-timeout $(WAIT_TIMEOUT)
 
 down:
 	$(COMPOSE) down

@@ -45,3 +45,33 @@ func TestLoadInvalidEnvironment(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadIngestor(t *testing.T) {
+	t.Setenv("KAFKA_BROKERS", "kafka:9092")
+	t.Setenv("INGESTOR_BIND_HOST", "")
+	t.Setenv("OTLP_GRPC_PORT", "")
+	t.Setenv("INGESTOR_HTTP_PORT", "")
+	t.Setenv("POSTGRES_DSN", "")
+
+	cfg, err := LoadIngestor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.GRPCAddress != "127.0.0.1:4317" || cfg.HTTPAddress != "127.0.0.1:8081" {
+		t.Fatalf("unexpected default bind addresses: %+v", cfg)
+	}
+	t.Setenv("INGESTOR_BIND_HOST", "::1")
+	t.Setenv("OTLP_GRPC_PORT", "14317")
+	cfg, err = LoadIngestor()
+	if err != nil || cfg.GRPCAddress != "[::1]:14317" {
+		t.Fatalf("custom bind address: %+v, %v", cfg, err)
+	}
+	t.Setenv("INGESTOR_HTTP_PORT", "65536")
+	if _, err := LoadIngestor(); err == nil || !strings.Contains(err.Error(), "INGESTOR_HTTP_PORT") {
+		t.Fatalf("out-of-range port error = %v", err)
+	}
+	t.Setenv("INGESTOR_HTTP_PORT", "14317")
+	if _, err := LoadIngestor(); err == nil || !strings.Contains(err.Error(), "must differ") {
+		t.Fatalf("duplicate ports error = %v", err)
+	}
+}

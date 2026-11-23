@@ -12,6 +12,7 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_NUM_PARTITIONS: '3'
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
@@ -49,6 +50,29 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  ingestor:
+    build:
+      context: .
+      dockerfile: deployments/docker/ingestor.Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      INGESTOR_BIND_HOST: 0.0.0.0
+      OTLP_GRPC_PORT: ${OTLP_GRPC_PORT:-4317}
+      INGESTOR_HTTP_PORT: ${INGESTOR_HTTP_PORT:-8081}
+    ports:
+      - '127.0.0.1:${OTLP_GRPC_PORT:-4317}:${OTLP_GRPC_PORT:-4317}'
+      - '127.0.0.1:${INGESTOR_HTTP_PORT:-8081}:${INGESTOR_HTTP_PORT:-8081}'
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -T 3 -O /dev/null "http://127.0.0.1:$$INGESTOR_HTTP_PORT/readyz"']
+      interval: 5s
+      timeout: 4s
+      retries: 8
+      start_period: 5s
+    stop_grace_period: 15s
 
 volumes:
   kafka-data:

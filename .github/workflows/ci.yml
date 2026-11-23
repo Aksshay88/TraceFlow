@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          go-version: '1.25.14'
+          go-version: '1.26.11'
           cache: false
       - name: Check formatting, vet, tests, and build
         run: make fmt-check lint test test-race build
@@ -29,6 +29,12 @@ jobs:
           git ls-files --error-unmatch .env.example
       - name: Validate Compose and check service health
         run: make smoke
+      - name: Exercise OTLP ingestion against Kafka
+        run: make test-integration
+      - name: Verify explicit errors when Kafka is stopped
+        run: |
+          docker compose stop kafka
+          make test-outage
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --no-color

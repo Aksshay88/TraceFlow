@@ -1,3 +1,35 @@
+x-demo-service: &demo-service
+  build:
+    context: .
+    dockerfile: deployments/docker/demo.Dockerfile
+  restart: on-failure
+  stop_grace_period: 12s
+  environment: &demo-telemetry
+    DEMO_OTLP_ENDPOINT: otel-collector:4317
+
+x-demo-database: &demo-database
+  <<: *demo-telemetry
+  POSTGRES_DSN: ${POSTGRES_DSN:-postgres://traceflow:traceflow@postgres:5432/traceflow?sslmode=disable}
+  KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+
+x-demo-worker: &demo-worker
+  <<: *demo-service
+  environment: *demo-database
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+    otel-collector:
+      condition: service_started
+
+x-demo-http-health: &demo-http-health
+  test: [CMD-SHELL, 'wget -q -T 2 -O /dev/null http://127.0.0.1:8080/healthz']
+  interval: 5s
+  timeout: 3s
+  retries: 8
+  start_period: 5s
+
 services:
   kafka:
     image: apache/kafka:4.2.2
@@ -133,6 +165,62 @@ services:
       retries: 8
       start_period: 10s
     stop_grace_period: 15s
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.165.0
+    command: ["--config=/etc/traceflow/otel-collector.yaml"]
+    environment:
+      TRACEFLOW_INGESTOR_ENDPOINT: ingestor:${OTLP_GRPC_PORT:-4317}
+    depends_on:
+      ingestor:
+        condition: service_healthy
+    volumes:
+      - ./configs/otel-collector.yaml:/etc/traceflow/otel-collector.yaml:ro
+
+  demo-payment:
+    <<: *demo-service
+    command: ["payment"]
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  demo-order:
+    <<: *demo-worker
+    command: ["order"]
+    environment:
+      <<: *demo-database
+      DEMO_PAYMENT_ADDR: demo-payment:50051
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      demo-payment:
+        condition: service_started
+    healthcheck: *demo-http-health
+
+  demo-gateway:
+    <<: *demo-service
+    command: ["gateway"]
+    environment:
+      <<: *demo-telemetry
+      DEMO_ORDER_URL: http://demo-order:8080/orders
+    depends_on:
+      demo-order:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${DEMO_GATEWAY_PORT:-8090}:8080'
+    healthcheck: *demo-http-health
+
+  demo-inventory:
+    <<: *demo-worker
+    command: ["inventory"]
+
+  demo-notification:
+    <<: *demo-worker
+    command: ["notification"]
 
 volumes:
   kafka-data:

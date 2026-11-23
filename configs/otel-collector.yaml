@@ -1,0 +1,36 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  batch:
+    timeout: 200ms
+    send_batch_size: 128
+    send_batch_max_size: 256
+
+exporters:
+  otlp_grpc/traceflow:
+    endpoint: ${env:TRACEFLOW_INGESTOR_ENDPOINT}
+    tls:
+      insecure: true
+    sending_queue:
+      queue_size: 64
+    retry_on_failure:
+      max_elapsed_time: 10s
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_grpc/traceflow]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_grpc/traceflow]

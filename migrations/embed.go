@@ -10,4 +10,7 @@ var initial string
 var parquetEvents string
 
 // All contains the SQL migrations in increasing version order.
-var All = []string{initial, parquetEvents}
+var All = []string{initial, parquetEvents, queryIndexes}
+
+//go:embed 003_query_indexes.sql
+var queryIndexes string

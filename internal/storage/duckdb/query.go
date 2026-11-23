@@ -75,6 +75,8 @@ func Open(directory string, catalog Catalog) (*Engine, error) {
 
 func (e *Engine) Close() error { return e.db.Close() }
 
+func (e *Engine) Ping(ctx context.Context) error { return e.db.PingContext(ctx) }
+
 func (e *Engine) ErrorsByService(ctx context.Context, window Window) ([]ServiceErrors, error) {
 	return selectRows(ctx, e, window, telemetry.SignalSpan, "", `
 		SELECT service_name, count(*), count(*) FILTER (WHERE status = 'ERROR')
@@ -99,26 +101,34 @@ func (e *Engine) LatencyByService(ctx context.Context, window Window) ([]Service
 }
 
 func (e *Engine) TraceLogs(ctx context.Context, traceID string, window Window, limit int) ([]parquet.Row, error) {
+	return e.TraceLogsPage(ctx, traceID, window, nil, limit)
+}
+
+func (e *Engine) TraceLogsPage(ctx context.Context, traceID string, window Window, after *storage.LogCursor, limit int) ([]parquet.Row, error) {
 	if !telemetry.ValidTraceID(traceID) {
 		return nil, errors.New("invalid trace ID")
 	}
-	return e.events(ctx, window, telemetry.SignalLog, "", traceID, limit)
+	return e.events(ctx, window, telemetry.SignalLog, "", traceID, after, limit)
 }
 
 func (e *Engine) IncidentWindow(ctx context.Context, window Window, limit int) ([]parquet.Row, error) {
-	return e.events(ctx, window, "", "", "", limit)
+	return e.events(ctx, window, "", "", "", nil, limit)
 }
 
 func (e *Engine) ServiceTimeline(ctx context.Context, service string, window Window, limit int) ([]parquet.Row, error) {
 	if strings.TrimSpace(service) == "" {
 		return nil, errors.New("service name is required")
 	}
-	return e.events(ctx, window, "", service, "", limit)
+	return e.events(ctx, window, "", service, "", nil, limit)
 }
 
-func (e *Engine) events(ctx context.Context, window Window, signal, service, traceID string, limit int) ([]parquet.Row, error) {
+func (e *Engine) events(ctx context.Context, window Window, signal, service, traceID string, after *storage.LogCursor, limit int) ([]parquet.Row, error) {
 	if limit < 1 || limit > maxRows {
 		return nil, fmt.Errorf("row limit must be between 1 and %d", maxRows)
+	}
+	afterTime, afterID := int64(-1), ""
+	if after != nil {
+		afterTime, afterID = after.TimeNS, after.EventID
 	}
 	return selectRows(ctx, e, window, signal, service, `
 		SELECT event_id, signal_type, service_name, trace_id, span_id, time_ns,
@@ -128,8 +138,9 @@ func (e *Engine) events(ctx context.Context, window Window, signal, service, tra
 		  AND (? = '' OR signal_type = ?)
 		  AND (? = '' OR service_name = ?)
 		  AND (? = '' OR trace_id = ?)
+		  AND (time_ns > ? OR (time_ns = ? AND event_id > ?))
 		ORDER BY time_ns, event_id LIMIT ?
-	`, []any{signal, signal, service, service, traceID, traceID, limit}, func(rows *sql.Rows, row *parquet.Row) error {
+	`, []any{signal, signal, service, service, traceID, traceID, afterTime, afterTime, afterID, limit}, func(rows *sql.Rows, row *parquet.Row) error {
 		return rows.Scan(&row.EventID, &row.SignalType, &row.ServiceName, &row.TraceID, &row.SpanID, &row.TimeNS,
 			&row.DurationNS, &row.Status, &row.Operation, &row.SeverityNumber, &row.SeverityText, &row.EnvelopeJSON)
 	})
@@ -160,7 +171,7 @@ func selectRows[T any](ctx context.Context, e *Engine, window Window, signal, se
 		return []T{}, nil
 	}
 	if len(paths) > maxFiles {
-		return nil, fmt.Errorf("query overlaps more than %d Parquet files; narrow the time window", maxFiles)
+		return nil, fmt.Errorf("%w: query overlaps more than %d Parquet files", storage.ErrQueryLimit, maxFiles)
 	}
 	args := make([]any, 0, len(paths)+2+len(filters))
 	for _, relative := range paths {
@@ -188,7 +199,7 @@ func selectRows[T any](ctx context.Context, e *Engine, window Window, signal, se
 			return nil, fmt.Errorf("scan DuckDB result: %w", err)
 		}
 		if len(result) == maxRows {
-			return nil, fmt.Errorf("query returned more than %d rows; narrow the time window", maxRows)
+			return nil, fmt.Errorf("%w: query returned more than %d rows", storage.ErrQueryLimit, maxRows)
 		}
 		result = append(result, record)
 	}

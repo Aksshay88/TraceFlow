@@ -76,15 +76,20 @@ func validateLogEnvelope(event Envelope) error {
 		(event.SpanID != "" && (event.TraceID == "" || !validHexID(event.SpanID, 8))) {
 		return errors.New("invalid log trace or span identifier")
 	}
-	digest, ok := strings.CutPrefix(event.EventID, "log:")
-	if !ok || len(digest) != 64 {
-		return errors.New("invalid log event identity")
-	}
-	raw, err := hex.DecodeString(digest)
-	if err != nil || hex.EncodeToString(raw) != digest {
+	if !ValidLogEventID(event.EventID) {
 		return errors.New("invalid log event identity")
 	}
 	return nil
+}
+
+// ValidLogEventID checks the normalized log identity format.
+func ValidLogEventID(value string) bool {
+	digest, ok := strings.CutPrefix(value, "log:")
+	if !ok || len(digest) != 64 {
+		return false
+	}
+	raw, err := hex.DecodeString(digest)
+	return err == nil && hex.EncodeToString(raw) == digest
 }
 
 // ValidTraceID reports whether value is a lowercase nonzero 16-byte hex ID.

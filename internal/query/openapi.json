@@ -1,0 +1,1345 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "TraceFlow Query API",
+    "version": "1.0.0",
+    "description": "Read-only observability API. Nanosecond timestamps are JSON integers. Use an integer-preserving decoder if exact precision is needed."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check liveness",
+        "description": "Checks that the HTTP process is serving.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Check readiness",
+        "description": "Checks the PostgreSQL query schema and DuckDB connection.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getSpecification",
+        "summary": "Read the OpenAPI document",
+        "description": "Returns this OpenAPI document.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traces": {
+      "get": {
+        "operationId": "searchTraces",
+        "summary": "Search traces",
+        "description": "Newest trace starts first, with the trace ID as the descending tie-breaker. Service matches any span in a trace. Time filters apply to the trace start.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TracePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "description": "Exact service name of any span.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Aggregate trace status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "ERROR",
+                "UNSET"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          },
+          {
+            "name": "min_duration_ms",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive minimum trace duration in milliseconds.",
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "minimum": 0
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ]
+      }
+    },
+    "/api/v1/traces/{trace_id}": {
+      "get": {
+        "operationId": "getTrace",
+        "summary": "Read trace details",
+        "description": "Returns stored metadata, the trace graph, timeline, and correlation warnings from one PostgreSQL snapshot. Graph reads are limited to 1,000 spans and an 8 MiB span-envelope budget.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested trace or service was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scan or response exceeds a query limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TraceID"
+          }
+        ]
+      }
+    },
+    "/api/v1/traces/{trace_id}/logs": {
+      "get": {
+        "operationId": "listTraceLogs",
+        "summary": "Read trace logs",
+        "description": "Returns archived logs in ascending timestamp and event ID order. Each omitted bound defaults to the corresponding trace bound plus five minutes of padding. Logs can lag the trace processor.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested trace or service was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scan or response exceeds a query limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TraceID"
+          },
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ]
+      }
+    },
+    "/api/v1/services": {
+      "get": {
+        "operationId": "listServices",
+        "summary": "List services",
+        "description": "Returns distinct service names from stored spans in database sort order.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ]
+      }
+    },
+    "/api/v1/services/{service}/summary": {
+      "get": {
+        "operationId": "getServiceSummary",
+        "summary": "Read a service summary",
+        "description": "Counts one request per trace represented by the service's spans that start in the window. Any failed selected span marks that request failed. Latency is the elapsed time from the earliest selected span start to the latest selected span end. The default window is the hour ending now, or the hour ending at end_time if it is supplied.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested trace or service was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Service"
+          },
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "TraceID": {
+        "name": "trace_id",
+        "in": "path",
+        "required": true,
+        "description": "Lowercase, nonzero trace identifier.",
+        "schema": {
+          "type": "string",
+          "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+        }
+      },
+      "Service": {
+        "name": "service",
+        "in": "path",
+        "required": true,
+        "description": "Exact service name. URL-encode the path segment.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "StartTime": {
+        "name": "start_time",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive RFC3339 time bound.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "EndTime": {
+        "name": "end_time",
+        "in": "query",
+        "required": false,
+        "description": "Exclusive RFC3339 time bound.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Maximum items per page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque next_cursor from the previous page. Keep the other filters the same.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "maxLength": 342
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "ready"
+            ]
+          }
+        }
+      },
+      "TraceSummary": {
+        "type": "object",
+        "required": [
+          "trace_id",
+          "status",
+          "root_service",
+          "root_operation",
+          "start_time_ns",
+          "end_time_ns",
+          "duration_ms",
+          "span_count",
+          "error_count"
+        ],
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "ERROR",
+              "UNSET"
+            ]
+          },
+          "root_service": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "root_operation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_time_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "end_time_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "duration_ms": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          },
+          "span_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "error_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "SpanEvent": {
+        "type": "object",
+        "required": [
+          "name",
+          "time_unix_nano"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "time_unix_nano": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "dropped_attributes_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "SpanLink": {
+        "type": "object",
+        "required": [
+          "trace_id",
+          "span_id"
+        ],
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+          },
+          "span_id": {
+            "type": "string",
+            "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+          },
+          "trace_state": {
+            "type": "string"
+          },
+          "flags": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "dropped_attributes_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "CorrelationWarning": {
+        "type": "object",
+        "required": [
+          "code",
+          "span_id",
+          "referenced_span_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "missing_parent",
+              "missing_link_target",
+              "parent_cycle"
+            ]
+          },
+          "span_id": {
+            "type": "string",
+            "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+          },
+          "referenced_span_id": {
+            "type": "string",
+            "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+          }
+        }
+      },
+      "GraphSpan": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "signal_type",
+          "event_id",
+          "trace_id",
+          "span_id",
+          "service_name",
+          "operation",
+          "kind",
+          "start_time_unix_nano",
+          "end_time_unix_nano",
+          "status",
+          "child_span_ids"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "service_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "trace_id": {
+            "type": "string",
+            "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+          },
+          "span_id": {
+            "type": "string",
+            "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+          },
+          "flags": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "resource_attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "resource_dropped_attributes_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dropped_attributes_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "resource_schema_url": {
+            "type": "string"
+          },
+          "resource_entity_refs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "scope": {
+            "type": "object",
+            "required": [],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "schema_url": {
+                "type": "string"
+              },
+              "attributes": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "dropped_attributes_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "signal_type": {
+            "const": "span"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "parent_span_id": {
+            "type": "string",
+            "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+          },
+          "child_span_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+            }
+          },
+          "operation": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "trace_state": {
+            "type": "string"
+          },
+          "start_time_unix_nano": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "end_time_unix_nano": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          },
+          "status_message": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpanEvent"
+            }
+          },
+          "dropped_events_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "span_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpanLink"
+            }
+          },
+          "dropped_links_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Graph": {
+        "type": "object",
+        "required": [
+          "trace_id",
+          "status",
+          "services",
+          "spans",
+          "root_span_ids",
+          "links",
+          "timeline",
+          "warnings"
+        ],
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "ERROR",
+              "UNSET"
+            ]
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "spans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphSpan"
+            }
+          },
+          "root_span_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source_span_id",
+                "target",
+                "target_in_graph"
+              ],
+              "properties": {
+                "source_span_id": {
+                  "type": "string",
+                  "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/SpanLink"
+                },
+                "target_in_graph": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SpanEvent"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "span_id"
+                  ],
+                  "properties": {
+                    "span_id": {
+                      "type": "string",
+                      "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CorrelationWarning"
+            }
+          }
+        }
+      },
+      "TraceDetail": {
+        "type": "object",
+        "required": [
+          "trace",
+          "graph"
+        ],
+        "properties": {
+          "trace": {
+            "$ref": "#/components/schemas/TraceSummary"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          }
+        }
+      },
+      "LogEnvelope": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "signal_type",
+          "event_id",
+          "service_name",
+          "time_unix_nano",
+          "observed_time_unix_nano"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "service_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "trace_id": {
+            "type": "string",
+            "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+          },
+          "span_id": {
+            "type": "string",
+            "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+          },
+          "flags": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "resource_attributes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "resource_dropped_attributes_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dropped_attributes_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "resource_schema_url": {
+            "type": "string"
+          },
+          "resource_entity_refs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "scope": {
+            "type": "object",
+            "required": [],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "schema_url": {
+                "type": "string"
+              },
+              "attributes": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "dropped_attributes_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "signal_type": {
+            "const": "log"
+          },
+          "event_id": {
+            "type": "string",
+            "pattern": "^log:[0-9a-f]{64}$"
+          },
+          "time_unix_nano": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "observed_time_unix_nano": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "severity_number": {
+            "type": "integer"
+          },
+          "severity_text": {
+            "type": "string"
+          },
+          "event_name": {
+            "type": "string"
+          },
+          "body": {}
+        }
+      },
+      "Log": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "time_ns",
+          "service_name",
+          "envelope"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "^log:[0-9a-f]{64}$"
+          },
+          "time_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "service_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "envelope": {
+            "$ref": "#/components/schemas/LogEnvelope"
+          }
+        }
+      },
+      "ServiceSummary": {
+        "type": "object",
+        "required": [
+          "service",
+          "start_time_ns",
+          "end_time_ns",
+          "request_count",
+          "error_count",
+          "error_rate",
+          "latency",
+          "recent_failures"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "start_time_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "end_time_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "request_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "error_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "error_rate": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "latency": {
+            "type": "object",
+            "required": [
+              "p50_ms",
+              "p95_ms",
+              "p99_ms"
+            ],
+            "properties": {
+              "p50_ms": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              },
+              "p95_ms": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              },
+              "p99_ms": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              }
+            }
+          },
+          "recent_failures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "trace_id",
+                "start_time_ns",
+                "duration_ms"
+              ],
+              "properties": {
+                "trace_id": {
+                  "type": "string",
+                  "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+                },
+                "start_time_ns": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "duration_ms": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "TracePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceSummary"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 342
+          }
+        }
+      },
+      "LogPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Log"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 342
+          }
+        }
+      },
+      "ServicePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 342
+          }
+        }
+      }
+    }
+  }
+}

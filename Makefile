@@ -5,6 +5,7 @@ WAIT_TIMEOUT ?= 120
 TRACEFLOW_INTEGRATION_BROKER ?= 127.0.0.1:19092
 TRACEFLOW_INTEGRATION_OTLP ?= 127.0.0.1:4317
 TRACEFLOW_INTEGRATION_DIAGNOSTICS ?= http://127.0.0.1:8081
+TRACEFLOW_INTEGRATION_QUERY_API ?= http://127.0.0.1:8080
 TRACEFLOW_INTEGRATION_POSTGRES ?= postgres://traceflow:traceflow@127.0.0.1:5432/traceflow?sslmode=disable
 
 .DEFAULT_GOAL := check
@@ -33,7 +34,8 @@ test-integration:
 	TRACEFLOW_INTEGRATION_OTLP="$(TRACEFLOW_INTEGRATION_OTLP)" \
 	TRACEFLOW_INTEGRATION_DIAGNOSTICS="$(TRACEFLOW_INTEGRATION_DIAGNOSTICS)" \
 	TRACEFLOW_INTEGRATION_POSTGRES="$(TRACEFLOW_INTEGRATION_POSTGRES)" \
-	$(GO) test -count=1 -timeout=120s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration|TestParquetIntegration)$$' ./tests/integration
+	TRACEFLOW_INTEGRATION_QUERY_API="$(TRACEFLOW_INTEGRATION_QUERY_API)" \
+	$(GO) test -count=1 -timeout=180s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration|TestParquetIntegration|TestQueryAPIIntegration)$$' ./tests/integration
 
 test-recovery:
 	@TRACEFLOW_INTEGRATION_BROKER="$(TRACEFLOW_INTEGRATION_BROKER)" \

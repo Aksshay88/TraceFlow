@@ -43,12 +43,20 @@ func (s *Store) Migrate(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, "INSERT INTO schema_migrations (version) VALUES (1) ON CONFLICT DO NOTHING")
-		if err != nil || tag.RowsAffected() == 0 {
-			return err
+		for i, script := range migrations.All {
+			version := i + 1
+			tag, err := tx.Exec(ctx, "INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING", version)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() == 0 {
+				continue
+			}
+			if _, err := tx.Exec(ctx, script); err != nil {
+				return fmt.Errorf("apply migration %d: %w", version, err)
+			}
 		}
-		_, err = tx.Exec(ctx, migrations.Initial)
-		return err
+		return nil
 	})
 }
 

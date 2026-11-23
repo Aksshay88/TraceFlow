@@ -4,9 +4,9 @@ TraceFlow is a self-hosted observability and incident investigation platform und
 
 ## Implementation progress
 
-Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 added OTLP gRPC ingestion for traces and logs. Milestone 2 adds a Kafka trace processor with PostgreSQL persistence, replay-safe trace summaries, retries, and a dead-letter topic.
+Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 added OTLP gRPC ingestion for traces and logs. Milestone 2 added a Kafka trace processor with PostgreSQL persistence, replay-safe trace summaries, retries, and a dead-letter topic. Milestone 3 adds trace graph reconstruction with parent-child edges, span links, and a timestamped event timeline.
 
-The [implementation specification](IMPLEMENTATION.md) defines the planned data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 3 covers trace graph reconstruction and asynchronous span relationships.
+The [implementation specification](IMPLEMENTATION.md) defines the planned data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 4 covers Parquet and DuckDB.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ make smoke
 make test-integration
 ```
 
-`make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds and starts the services. `make test-integration` exports spans and logs through the ingestor, reads the Kafka records, and verifies the processor's PostgreSQL rows. CI runs these checks on pushes and pull requests.
+`make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds and starts the services. `make test-integration` exports spans and logs through the ingestor, reads the Kafka records, and verifies PostgreSQL persistence and trace reconstruction. CI runs these checks on pushes and pull requests.
 
 | Service | Compose network | Local host |
 | --- | --- | --- |
@@ -67,8 +67,22 @@ make test-recovery
 make up
 ```
 
+## Trace correlation
+
+The Go correlation engine loads the latest span envelopes for a trace from PostgreSQL. It reconstructs cross-service and same-trace messaging relationships from explicit parent IDs and preserves OTLP links within and across traces. Reloading a partial graph incorporates late spans as they become available. The HTTP query API is planned for Milestone 5.
+
+| Graph field | Meaning |
+| --- | --- |
+| `trace_id`, `status`, `services` | The requested trace, aggregate status, and sorted service names. Status is `ERROR` if any span reports an error, `OK` if at least one span reports success and none reports an error, or `UNSET` otherwise. |
+| `spans`, `root_span_ids` | Stored span envelopes with child IDs, ordered by start time and span ID. Roots are spans with no declared parent. |
+| `links` | The source span ID and original OTLP link target, including trace ID, span ID, and metadata. `target_in_graph` indicates that the target is present in this trace. Cross-trace targets can be loaded by their own trace ID. |
+| `timeline` | Span events ordered by nanosecond timestamp, with their source span IDs. |
+| `warnings` | Structured warnings for missing parents, missing same-trace link targets, and parent cycles. One child edge per cycle is omitted from traversal, while the recorded parent ID remains in the span. |
+
 ## Verification
 
 Milestone 1 passed local formatting, vet, unit and race tests, and the Go build. The Docker Compose smoke test and real Kafka integration tests passed. The live outage test confirmed that the ingestor stayed live, reported itself unready, and returned `Unavailable` while Kafka was stopped. Exports succeeded again after Kafka restarted without an ingestor restart.
 
 Milestone 2 passed local build, race checks, and integration tests. The recovery tests verified replay after a worker kill between the PostgreSQL commit and Kafka commit, and after a kill before dead-letter publication. A blocked PostgreSQL transaction exhausted its retries with no offset advance. A separate Compose check verified automatic recovery after PostgreSQL stopped and restarted. These checks used single-node Kafka and PostgreSQL services.
+
+Milestone 3 passed local build and race checks, the live OTLP-to-PostgreSQL correlation test, and the processor crash-recovery and Kafka outage regressions. The correlation test observes a partial graph, then verifies that late spans resolve its warnings while same-trace and cross-trace Kafka links remain visible.

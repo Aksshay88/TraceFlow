@@ -107,6 +107,33 @@ services:
     restart: on-failure
     stop_grace_period: 30s
 
+  query-api:
+    build:
+      context: .
+      dockerfile: deployments/docker/query-api.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      parquet-writer:
+        condition: service_started
+    environment:
+      QUERY_API_BIND_HOST: 0.0.0.0
+      QUERY_API_PORT: ${QUERY_API_PORT:-8080}
+      QUERY_API_ALLOWED_ORIGINS: ${QUERY_API_ALLOWED_ORIGINS-http://localhost:3000,http://127.0.0.1:3000}
+      POSTGRES_DSN: ${POSTGRES_DSN:-postgres://traceflow:traceflow@postgres:5432/traceflow?sslmode=disable}
+      PARQUET_DATA_DIR: /data/telemetry
+    ports:
+      - '127.0.0.1:${QUERY_API_PORT:-8080}:${QUERY_API_PORT:-8080}'
+    volumes:
+      - parquet-data:/data/telemetry:ro
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -T 3 -O /dev/null "http://127.0.0.1:$$QUERY_API_PORT/readyz"']
+      interval: 5s
+      timeout: 4s
+      retries: 8
+      start_period: 10s
+    stop_grace_period: 15s
+
 volumes:
   kafka-data:
   postgres-data:

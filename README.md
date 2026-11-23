@@ -4,9 +4,9 @@ TraceFlow is a self-hosted observability and incident investigation platform und
 
 ## Implementation progress
 
-Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 added OTLP gRPC ingestion for traces and logs. Milestone 2 added reliable PostgreSQL trace processing. Milestone 3 added trace graph reconstruction. Milestone 4 adds the replay-safe Parquet writer and DuckDB analytics.
+Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 added OTLP gRPC ingestion for traces and logs. Milestone 2 added reliable PostgreSQL trace processing. Milestone 3 added trace graph reconstruction. Milestone 4 added replay-safe Parquet storage and DuckDB analytics. Milestone 5 adds the HTTP query API.
 
-The [implementation specification](IMPLEMENTATION.md) defines the planned data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 5 covers the HTTP query API.
+The [implementation specification](IMPLEMENTATION.md) defines the data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 6 covers the demo environment.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ make smoke
 make test-integration
 ```
 
-`make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds and starts the services. `make test-integration` verifies ingestion, PostgreSQL persistence, trace reconstruction, and analytics against real Kafka and PostgreSQL services. CI runs these checks on pushes and pull requests.
+`make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds the services and waits for the query API to become ready. `make test-integration` verifies ingestion, persistence, correlation, analytics, and the HTTP endpoints against the live stack. CI runs these checks on pushes and pull requests.
 
 | Service | Compose network | Local host |
 | --- | --- | --- |
@@ -27,12 +27,13 @@ make test-integration
 | PostgreSQL | `postgres:5432` | `127.0.0.1:5432` |
 | OTLP gRPC | `ingestor:4317` | `127.0.0.1:4317` |
 | Ingestor diagnostics | `ingestor:8081` | `127.0.0.1:8081` |
+| Query API | `query-api:8080` | `127.0.0.1:8080` |
 
-The host ports bind to loopback. To change them, set `KAFKA_HOST_PORT`, `POSTGRES_HOST_PORT`, `OTLP_GRPC_PORT`, or `INGESTOR_HTTP_PORT` in `.env`. Tests with custom endpoints accept `TRACEFLOW_INTEGRATION_BROKER`, `TRACEFLOW_INTEGRATION_OTLP`, `TRACEFLOW_INTEGRATION_DIAGNOSTICS`, and `TRACEFLOW_INTEGRATION_POSTGRES`. Use an HTTP URL for diagnostics and a host-facing DSN for PostgreSQL tests. If you change the database name, user, or password, update the Compose-network `POSTGRES_DSN` to match. PostgreSQL applies its initialization settings when the data volume is first created.
+The host ports bind to loopback. To change them, set `KAFKA_HOST_PORT`, `POSTGRES_HOST_PORT`, `OTLP_GRPC_PORT`, `INGESTOR_HTTP_PORT`, or `QUERY_API_PORT` in `.env`. Tests with custom endpoints accept `TRACEFLOW_INTEGRATION_BROKER`, `TRACEFLOW_INTEGRATION_OTLP`, `TRACEFLOW_INTEGRATION_DIAGNOSTICS`, `TRACEFLOW_INTEGRATION_POSTGRES`, and `TRACEFLOW_INTEGRATION_QUERY_API`. Use HTTP URLs for diagnostics and the API, and a host-facing DSN for PostgreSQL tests. If you change the database name, user, or password, update the Compose-network `POSTGRES_DSN` to match. PostgreSQL applies its initialization settings when the data volume is first created.
 
 `.env.example` contains public local-development defaults. Keep real credentials in your ignored `.env` or your deployment's secret store.
 
-Use `docker compose logs ingestor processor parquet-writer kafka postgres` to inspect startup failures. Run `make down` to stop the services and keep their named data volumes.
+Use `docker compose logs ingestor processor parquet-writer query-api kafka postgres` to inspect startup failures. Run `make down` to stop the services and keep their named data volumes.
 
 ## OTLP ingestion
 
@@ -69,7 +70,7 @@ make up
 
 ## Trace correlation
 
-The Go correlation engine loads the latest span envelopes for a trace from PostgreSQL. It reconstructs cross-service and same-trace messaging relationships from explicit parent IDs and preserves OTLP links within and across traces. Reloading a partial graph incorporates late spans as they become available. The HTTP query API is planned for Milestone 5.
+The Go correlation engine loads the latest span envelopes for a trace from PostgreSQL. It reconstructs cross-service and same-trace messaging relationships from explicit parent IDs and preserves OTLP links within and across traces. The trace details endpoint uses this engine. Reloading a partial graph incorporates late spans as they become available.
 
 | Graph field | Meaning |
 | --- | --- |
@@ -91,6 +92,29 @@ On startup, recovery waits for in-flight catalog transactions, checks that regis
 
 The Go DuckDB engine exposes error counts, p50/p95/p99 latencies, trace logs, incident windows, and service timelines. Queries use half-open nanosecond time windows and read only registered paths. The engine runs up to two queries concurrently with a five-second timeout. Queries that overlap more than 512 files require a narrower window. Timeline results accept a limit of up to 1,000 rows. The integration tests exercise all five queries against files written from Kafka records.
 
+## Query API
+
+The API serves read-only JSON on `http://127.0.0.1:8080` by default. Its [OpenAPI document](internal/query/openapi.json) is also available at `GET /openapi.json`.
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /healthz`, `GET /readyz` | HTTP liveness and PostgreSQL/DuckDB readiness. |
+| `GET /api/v1/traces` | Trace search by service, aggregate status, start-time window, and minimum duration. |
+| `GET /api/v1/traces/{trace_id}` | Trace metadata, span graph, timeline, async links, and correlation warnings. |
+| `GET /api/v1/traces/{trace_id}/logs` | Archived logs ordered by timestamp and event ID. Each omitted window bound uses the corresponding trace bound padded by five minutes. Archived logs can lag spans. |
+| `GET /api/v1/services` | Distinct service names from stored spans. |
+| `GET /api/v1/services/{service}/summary` | Request and error counts, error rate, p50/p95/p99 latency, and up to ten recent failed traces. |
+
+```sh
+curl 'http://127.0.0.1:8080/api/v1/traces?service=payment&status=ERROR&limit=20'
+```
+
+List endpoints default to 50 results and accept up to 100. Send `next_cursor` back as `cursor` with the same filters. Window bounds use RFC3339 timestamps with an inclusive start and exclusive end. Responses represent nanosecond timestamps as JSON integers. A service summary defaults to the last hour and counts each trace once for that service, based on spans that start in the selected window. Any failed selected span marks the request failed. URL-encode service names in path segments.
+
+Data requests have a six-second deadline and a bounded concurrency limit. Trace details are limited to 1,000 spans and 8 MiB of span envelopes. Log pages have an 8 MiB envelope budget. Errors use the `error.code` and `error.message` fields. Adjust the time window or page size if a query hits a scan or result limit.
+
+Set `QUERY_API_ALLOWED_ORIGINS` to a comma-separated list of exact browser origins. Compose defaults to the two loopback dashboard origins on port 3000. An empty value disables cross-origin browser access. The API mounts the Parquet data volume read-only.
+
 ## Verification
 
 Milestone 1 passed local formatting, vet, unit and race tests, and the Go build. The Docker Compose smoke test and real Kafka integration tests passed. The live outage test confirmed that the ingestor stayed live, reported itself unready, and returned `Unavailable` while Kafka was stopped. Exports succeeded again after Kafka restarted without an ingestor restart.
@@ -100,3 +124,5 @@ Milestone 2 passed local build, race checks, and integration tests. The recovery
 Milestone 3 passed local build and race checks, the live OTLP-to-PostgreSQL correlation test, and the processor crash-recovery and Kafka outage regressions. The correlation test observes a partial graph, then verifies that late spans resolve its warnings while same-trace and cross-trace Kafka links remain visible.
 
 Milestone 4 passed local build and race checks, the Compose smoke test, all five DuckDB integration queries, and replay recovery. The tests kill the writer after file rename and again after manifest commit, before the Kafka offset commit. They verify that abandoned files are removed, registered files survive, and a duplicate at a new offset leaves query counts unchanged. The writer's Compose volume also retained files when its container was recreated. Host power loss was outside these process-level tests.
+
+Milestone 5 passed local formatting, build, unit and race checks, Compose startup, live HTTP integration tests, storage recovery tests, and the Kafka outage regression. The OpenAPI document passed schema validation, and representative live responses matched its response types.

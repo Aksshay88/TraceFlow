@@ -1,0 +1,61 @@
+package storage
+
+import "errors"
+
+var (
+	ErrNotFound   = errors.New("record not found")
+	ErrQueryLimit = errors.New("query exceeded a result or scan limit")
+)
+
+type TraceSummary struct {
+	TraceID       string  `json:"trace_id"`
+	Status        string  `json:"status"`
+	RootService   *string `json:"root_service"`
+	RootOperation *string `json:"root_operation"`
+	StartNS       int64   `json:"start_time_ns"`
+	EndNS         int64   `json:"end_time_ns"`
+	DurationMS    float64 `json:"duration_ms"`
+	SpanCount     int     `json:"span_count"`
+	ErrorCount    int     `json:"error_count"`
+}
+
+type TraceFilter struct {
+	Service, Status string
+	StartNS, EndNS  *int64
+	MinDurationMS   float64
+	After           *TraceCursor
+	Limit           int
+}
+
+type TraceCursor struct {
+	StartNS int64
+	TraceID string
+}
+
+type LogCursor struct {
+	TimeNS  int64
+	EventID string
+}
+
+type ServiceSummary struct {
+	Service        string          `json:"service"`
+	StartNS        int64           `json:"start_time_ns"`
+	EndNS          int64           `json:"end_time_ns"`
+	RequestCount   int64           `json:"request_count"`
+	ErrorCount     int64           `json:"error_count"`
+	ErrorRate      float64         `json:"error_rate"`
+	Latency        Latency         `json:"latency"`
+	RecentFailures []FailedRequest `json:"recent_failures"`
+}
+
+type Latency struct {
+	P50MS float64 `json:"p50_ms"`
+	P95MS float64 `json:"p95_ms"`
+	P99MS float64 `json:"p99_ms"`
+}
+
+type FailedRequest struct {
+	TraceID    string  `json:"trace_id"`
+	StartNS    int64   `json:"start_time_ns"`
+	DurationMS float64 `json:"duration_ms"`
+}

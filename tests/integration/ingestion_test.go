@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twmb/franz-go/pkg/kgo"
 	logservice "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	traceservice "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -88,6 +90,9 @@ func TestOTLPIngestion(t *testing.T) {
 			t.Fatalf("read Kafka after seeing %v: %v", seen, err)
 		}
 		fetches.EachRecord(func(record *kgo.Record) {
+			if !bytes.Equal(record.Key, []byte(traceKey)) && !bytes.Equal(record.Key, []byte(service)) {
+				return
+			}
 			var event telemetry.Envelope
 			if err := json.Unmarshal(record.Value, &event); err != nil {
 				t.Errorf("decode envelope: %v", err)
@@ -145,6 +150,33 @@ func TestOTLPIngestion(t *testing.T) {
 	if partitions["root"] != partitions["child"] || partitions["root"] != partitions["correlated log"] {
 		t.Errorf("same-trace events did not share a Kafka partition: %v", partitions)
 	}
+	if dsn := os.Getenv("TRACEFLOW_INTEGRATION_POSTGRES"); dsn != "" {
+		checkPersistedTrace(t, ctx, dsn, traceKey, service)
+	}
+}
+
+func checkPersistedTrace(t *testing.T, ctx context.Context, dsn, traceID, service string) {
+	t.Helper()
+	db, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	waitFor(t, ctx, func() error {
+		var root string
+		var spans, failures, storedSpans int
+		if err := db.QueryRow(ctx, `
+			SELECT root_service, span_count, error_count,
+			    (SELECT count(*) FROM spans WHERE trace_id=$1)
+			FROM traces WHERE trace_id=$1
+		`, traceID).Scan(&root, &spans, &failures, &storedSpans); err != nil {
+			return err
+		}
+		if root != service || spans != 2 || failures != 1 || storedSpans != 2 {
+			return fmt.Errorf("root=%q spans=%d errors=%d stored=%d", root, spans, failures, storedSpans)
+		}
+		return nil
+	})
 }
 
 func TestBrokerOutage(t *testing.T) {

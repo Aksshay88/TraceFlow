@@ -74,6 +74,21 @@ services:
       start_period: 5s
     stop_grace_period: 15s
 
+  processor:
+    build:
+      context: .
+      dockerfile: deployments/docker/processor.Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      POSTGRES_DSN: ${POSTGRES_DSN:-postgres://traceflow:traceflow@postgres:5432/traceflow?sslmode=disable}
+    restart: on-failure
+    stop_grace_period: 15s
+
 volumes:
   kafka-data:
   postgres-data:

@@ -47,7 +47,7 @@ func validateSpanEnvelope(event Envelope) error {
 	if event.Span == nil || event.Log != nil {
 		return errors.New("invalid span envelope fields")
 	}
-	if !validHexID(event.TraceID, 16) || !validHexID(event.SpanID, 8) ||
+	if !ValidTraceID(event.TraceID) || !validHexID(event.SpanID, 8) ||
 		(event.ParentSpanID != "" && !validHexID(event.ParentSpanID, 8)) {
 		return errors.New("invalid span trace, span, or parent identifier")
 	}
@@ -61,7 +61,7 @@ func validateSpanEnvelope(event Envelope) error {
 		return errors.New("span timestamps must fit PostgreSQL BIGINT and be in order")
 	}
 	for _, link := range event.SpanLinks {
-		if !validHexID(link.TraceID, 16) || !validHexID(link.SpanID, 8) {
+		if !ValidTraceID(link.TraceID) || !validHexID(link.SpanID, 8) {
 			return errors.New("invalid span link identifier")
 		}
 	}
@@ -72,7 +72,7 @@ func validateLogEnvelope(event Envelope) error {
 	if event.Log == nil || event.Span != nil {
 		return errors.New("invalid log envelope fields")
 	}
-	if (event.TraceID != "" && !validHexID(event.TraceID, 16)) ||
+	if (event.TraceID != "" && !ValidTraceID(event.TraceID)) ||
 		(event.SpanID != "" && (event.TraceID == "" || !validHexID(event.SpanID, 8))) {
 		return errors.New("invalid log trace or span identifier")
 	}
@@ -85,6 +85,11 @@ func validateLogEnvelope(event Envelope) error {
 		return errors.New("invalid log event identity")
 	}
 	return nil
+}
+
+// ValidTraceID reports whether value is a lowercase nonzero 16-byte hex ID.
+func ValidTraceID(value string) bool {
+	return validHexID(value, 16)
 }
 
 func validHexID(value string, size int) bool {

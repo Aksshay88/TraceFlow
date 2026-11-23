@@ -33,7 +33,7 @@ test-integration:
 	TRACEFLOW_INTEGRATION_OTLP="$(TRACEFLOW_INTEGRATION_OTLP)" \
 	TRACEFLOW_INTEGRATION_DIAGNOSTICS="$(TRACEFLOW_INTEGRATION_DIAGNOSTICS)" \
 	TRACEFLOW_INTEGRATION_POSTGRES="$(TRACEFLOW_INTEGRATION_POSTGRES)" \
-	$(GO) test -count=1 -timeout=60s -v -run '^TestOTLPIngestion$$' ./tests/integration
+	$(GO) test -count=1 -timeout=120s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration)$$' ./tests/integration
 
 test-recovery:
 	@TRACEFLOW_INTEGRATION_BROKER="$(TRACEFLOW_INTEGRATION_BROKER)" \

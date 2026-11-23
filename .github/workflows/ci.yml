@@ -31,6 +31,8 @@ jobs:
         run: make smoke
       - name: Verify ingestion, storage, correlation, and query API
         run: make test-integration
+      - name: Verify instrumented demo success and failure scenarios
+        run: make test-demo
       - name: Verify processor and Parquet crash recovery
         run: |
           docker compose stop processor

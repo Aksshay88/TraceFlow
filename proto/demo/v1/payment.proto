@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package traceflow.demo.v1;
+
+option go_package = "traceflow/internal/demo/paymentpb";
+
+service Payment {
+  rpc Charge(ChargeRequest) returns (ChargeResponse);
+}
+
+message ChargeRequest {
+  string order_id = 1;
+  string scenario = 2;
+}
+
+message ChargeResponse {}

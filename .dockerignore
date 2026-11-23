@@ -2,6 +2,8 @@
 !go.mod
 !go.sum
 !cmd/
+!cmd/demo/
+!cmd/demo/*.go
 !cmd/ingestor/
 !cmd/ingestor/*.go
 !cmd/processor/
@@ -16,6 +18,7 @@
 !internal/query/openapi.json
 !deployments/
 !deployments/docker/
+!deployments/docker/demo.Dockerfile
 !deployments/docker/ingestor.Dockerfile
 !deployments/docker/processor.Dockerfile
 !deployments/docker/parquet-writer.Dockerfile

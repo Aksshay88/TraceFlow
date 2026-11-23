@@ -89,6 +89,25 @@ services:
     restart: on-failure
     stop_grace_period: 15s
 
+  parquet-writer:
+    build:
+      context: .
+      dockerfile: deployments/docker/parquet-writer.Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      POSTGRES_DSN: ${POSTGRES_DSN:-postgres://traceflow:traceflow@postgres:5432/traceflow?sslmode=disable}
+      PARQUET_DATA_DIR: /data/telemetry
+    volumes:
+      - parquet-data:/data/telemetry
+    restart: on-failure
+    stop_grace_period: 30s
+
 volumes:
   kafka-data:
   postgres-data:
+  parquet-data:

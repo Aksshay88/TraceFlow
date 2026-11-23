@@ -313,26 +313,31 @@ type processorChild struct {
 
 func (f *recoveryFixture) startChild(mode string, target *kgo.Record) *processorChild {
 	f.t.Helper()
+	return startTestChild(f.t, f.ctx, "TestProcessorChild",
+		"TRACEFLOW_TEST_PROCESSOR_CHILD="+mode, "TRACEFLOW_TEST_GROUP="+f.group,
+		"TRACEFLOW_TEST_POSITION="+sourcePosition(target))
+}
+
+func startTestChild(t *testing.T, ctx context.Context, testName string, env ...string) *processorChild {
+	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
-		f.t.Fatal(err)
+		t.Fatal(err)
 	}
 	readProbe, writeProbe, err := os.Pipe()
 	if err != nil {
-		f.t.Fatal(err)
+		t.Fatal(err)
 	}
 	defer writeProbe.Close()
-	cmd := exec.CommandContext(f.ctx, exe, "-test.run=^TestProcessorChild$")
-	cmd.Env = append(os.Environ(),
-		"TRACEFLOW_TEST_PROCESSOR_CHILD="+mode, "TRACEFLOW_TEST_GROUP="+f.group,
-		"TRACEFLOW_TEST_POSITION="+sourcePosition(target))
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^"+testName+"$")
+	cmd.Env = append(os.Environ(), env...)
 	cmd.ExtraFiles = []*os.File{writeProbe}
 	child := &processorChild{cmd: cmd, done: make(chan struct{}), probe: make(chan error, 1)}
 	cmd.Stderr = &child.stderr
 	cmd.Stdout = &child.stderr
 	if err := cmd.Start(); err != nil {
 		readProbe.Close()
-		f.t.Fatal(err)
+		t.Fatal(err)
 	}
 	go func() {
 		child.err = cmd.Wait()
@@ -343,7 +348,7 @@ func (f *recoveryFixture) startChild(mode string, target *kgo.Record) *processor
 		_, err := io.ReadFull(readProbe, make([]byte, 1))
 		child.probe <- err
 	}()
-	f.t.Cleanup(child.kill)
+	t.Cleanup(child.kill)
 	return child
 }
 

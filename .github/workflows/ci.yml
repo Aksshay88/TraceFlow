@@ -29,9 +29,9 @@ jobs:
           git ls-files --error-unmatch .env.example
       - name: Validate Compose and check service health
         run: make smoke
-      - name: Verify OTLP ingestion, persistence, and trace correlation
+      - name: Verify ingestion, correlation, and Parquet analytics
         run: make test-integration
-      - name: Verify processor crash recovery
+      - name: Verify processor and Parquet crash recovery
         run: |
           docker compose stop processor
           make test-recovery

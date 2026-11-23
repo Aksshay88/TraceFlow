@@ -6,6 +6,8 @@
 !cmd/ingestor/*.go
 !cmd/processor/
 !cmd/processor/*.go
+!cmd/parquet-writer/
+!cmd/parquet-writer/*.go
 !internal/
 !internal/**/
 !internal/**/*.go
@@ -13,6 +15,7 @@
 !deployments/docker/
 !deployments/docker/ingestor.Dockerfile
 !deployments/docker/processor.Dockerfile
+!deployments/docker/parquet-writer.Dockerfile
 !migrations/
 !migrations/*.go
 !migrations/*.sql

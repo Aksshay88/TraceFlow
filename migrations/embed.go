@@ -3,7 +3,11 @@ package migrations
 
 import _ "embed"
 
-// Initial is migration 1.
-//
 //go:embed 001_initial.sql
-var Initial string
+var initial string
+
+//go:embed 002_parquet_events.sql
+var parquetEvents string
+
+// All contains the SQL migrations in increasing version order.
+var All = []string{initial, parquetEvents}

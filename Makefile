@@ -33,12 +33,12 @@ test-integration:
 	TRACEFLOW_INTEGRATION_OTLP="$(TRACEFLOW_INTEGRATION_OTLP)" \
 	TRACEFLOW_INTEGRATION_DIAGNOSTICS="$(TRACEFLOW_INTEGRATION_DIAGNOSTICS)" \
 	TRACEFLOW_INTEGRATION_POSTGRES="$(TRACEFLOW_INTEGRATION_POSTGRES)" \
-	$(GO) test -count=1 -timeout=120s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration)$$' ./tests/integration
+	$(GO) test -count=1 -timeout=120s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration|TestParquetIntegration)$$' ./tests/integration
 
 test-recovery:
 	@TRACEFLOW_INTEGRATION_BROKER="$(TRACEFLOW_INTEGRATION_BROKER)" \
 	TRACEFLOW_INTEGRATION_POSTGRES="$(TRACEFLOW_INTEGRATION_POSTGRES)" \
-	$(GO) test -count=1 -timeout=150s -v -run '^TestProcessor.*Recovery$$' ./tests/integration
+	$(GO) test -count=1 -timeout=210s -v -run '^Test(Processor.*Recovery|ParquetReplayRecovery)$$' ./tests/integration
 
 test-outage:
 	TRACEFLOW_INTEGRATION_OUTAGE=1 \

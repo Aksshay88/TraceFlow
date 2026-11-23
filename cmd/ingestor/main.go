@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	_ "google.golang.org/grpc/encoding/gzip"
 	"traceflow/internal/config"
 	"traceflow/internal/kafka"
 	"traceflow/internal/otlp"

@@ -1,4 +1,4 @@
-// Package kafka publishes normalized telemetry to Kafka.
+// Package kafka publishes and consumes normalized telemetry.
 package kafka
 
 import (
@@ -40,6 +40,16 @@ func NewProducer(brokers []string) (*Producer, error) {
 }
 
 func (p *Producer) Publish(ctx context.Context, records []telemetry.Record) error {
+	batch := make([]*kgo.Record, 0, len(records))
+	for _, record := range records {
+		batch = append(batch, &kgo.Record{
+			Topic: TelemetryTopic, Key: []byte(record.Key), Value: record.Value,
+		})
+	}
+	return p.send(ctx, batch)
+}
+
+func (p *Producer) send(ctx context.Context, records []*kgo.Record) error {
 	// Each submission calls the promise once. Buffer the replies so cancellation
 	// cannot block Kafka's promise worker.
 	results := make(chan error, len(records))
@@ -47,9 +57,7 @@ func (p *Producer) Publish(ctx context.Context, records []telemetry.Record) erro
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		p.client.TryProduce(ctx, &kgo.Record{
-			Topic: TelemetryTopic, Key: []byte(record.Key), Value: record.Value,
-		}, func(_ *kgo.Record, err error) {
+		p.client.TryProduce(ctx, record, func(_ *kgo.Record, err error) {
 			results <- err
 		})
 	}

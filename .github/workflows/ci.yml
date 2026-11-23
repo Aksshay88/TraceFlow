@@ -29,8 +29,12 @@ jobs:
           git ls-files --error-unmatch .env.example
       - name: Validate Compose and check service health
         run: make smoke
-      - name: Exercise OTLP ingestion against Kafka
+      - name: Exercise OTLP ingestion and PostgreSQL persistence
         run: make test-integration
+      - name: Verify processor crash recovery
+        run: |
+          docker compose stop processor
+          make test-recovery
       - name: Verify explicit errors when Kafka is stopped
         run: |
           docker compose stop kafka

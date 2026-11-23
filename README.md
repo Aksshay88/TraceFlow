@@ -4,13 +4,13 @@ TraceFlow is a self-hosted observability and incident investigation platform und
 
 ## Implementation progress
 
-Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 adds an OTLP gRPC ingestor for traces and logs, with versioned JSON envelopes on the `traceflow.telemetry.v1` Kafka topic.
+Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 added OTLP gRPC ingestion for traces and logs. Milestone 2 adds a Kafka trace processor with PostgreSQL persistence, replay-safe trace summaries, retries, and a dead-letter topic.
 
-The [implementation specification](IMPLEMENTATION.md) defines the planned data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 2 covers reliable Kafka consumption, PostgreSQL persistence, and dead-letter handling.
+The [implementation specification](IMPLEMENTATION.md) defines the planned data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 3 covers trace graph reconstruction and asynchronous span relationships.
 
 ## Run locally
 
-Install Go 1.26 or newer, Make, and Docker with the Compose plugin. CI and the ingestor image use Go 1.26.11. Start Docker, then run from the repository root.
+Install Go 1.26 or newer, Make, and Docker with the Compose plugin. CI and the service images use Go 1.26.11. Start Docker, then run from the repository root.
 
 ```sh
 cp .env.example .env
@@ -19,7 +19,7 @@ make smoke
 make test-integration
 ```
 
-`make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds the ingestor image, starts the stack, and waits for all services to become healthy. `make test-integration` exports spans and logs through the running ingestor and reads the resulting records from Kafka. CI runs these checks on pushes and pull requests.
+`make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds and starts the services. `make test-integration` exports spans and logs through the ingestor, reads the Kafka records, and verifies the processor's PostgreSQL rows. CI runs these checks on pushes and pull requests.
 
 | Service | Compose network | Local host |
 | --- | --- | --- |
@@ -28,11 +28,11 @@ make test-integration
 | OTLP gRPC | `ingestor:4317` | `127.0.0.1:4317` |
 | Ingestor diagnostics | `ingestor:8081` | `127.0.0.1:8081` |
 
-The host ports bind to loopback. To change them, set `KAFKA_HOST_PORT`, `POSTGRES_HOST_PORT`, `OTLP_GRPC_PORT`, or `INGESTOR_HTTP_PORT` in `.env`. Tests with custom ports accept `TRACEFLOW_INTEGRATION_BROKER`, `TRACEFLOW_INTEGRATION_OTLP`, and `TRACEFLOW_INTEGRATION_DIAGNOSTICS`. Set the diagnostics address as an HTTP URL. If you change the database name, user, or password, update `POSTGRES_DSN` to match. PostgreSQL applies its initialization settings when the data volume is first created.
+The host ports bind to loopback. To change them, set `KAFKA_HOST_PORT`, `POSTGRES_HOST_PORT`, `OTLP_GRPC_PORT`, or `INGESTOR_HTTP_PORT` in `.env`. Tests with custom endpoints accept `TRACEFLOW_INTEGRATION_BROKER`, `TRACEFLOW_INTEGRATION_OTLP`, `TRACEFLOW_INTEGRATION_DIAGNOSTICS`, and `TRACEFLOW_INTEGRATION_POSTGRES`. Use an HTTP URL for diagnostics and a host-facing DSN for PostgreSQL tests. If you change the database name, user, or password, update the Compose-network `POSTGRES_DSN` to match. PostgreSQL applies its initialization settings when the data volume is first created.
 
 `.env.example` contains public local-development defaults. Keep real credentials in your ignored `.env` or your deployment's secret store.
 
-Use `docker compose logs ingestor kafka postgres` to inspect startup failures. Run `make down` to stop the services and keep their named data volumes.
+Use `docker compose logs ingestor processor kafka postgres` to inspect startup failures. Run `make down` to stop the services and keep their named data volumes.
 
 ## OTLP ingestion
 
@@ -44,12 +44,31 @@ Span event IDs use the trace ID and span ID. Revisions of the same span share an
 
 The receiver validates the entire export before submitting records to Kafka. A request can contain up to 4 MiB of OTLP data, 1,024 records, and 8 MiB of encoded telemetry, with a 512 KiB limit per encoded record. Attribute lists, arrays, events, and links have a 128-entry limit, and attribute values have a maximum nesting depth of 16. The ingestor admits eight exports at a time. Its Kafka buffer holds up to 4,096 records or 32 MiB. Publishing allows three retries with backoff within a five-second acknowledgment wait.
 
-Malformed records return `InvalidArgument`, oversized exports return `ResourceExhausted`, and transient overload or failed Kafka acknowledgments return retryable `Unavailable`. A failed acknowledgment can follow a partial Kafka write, so retrying an export can produce duplicate event IDs. Persistence and replay deduplication are part of Milestone 2.
+Malformed exports return `InvalidArgument`, oversized exports return `ResourceExhausted`, and transient overload or failed Kafka acknowledgments return retryable `Unavailable`. A failed acknowledgment can follow a partial Kafka write, so retrying an export can produce duplicate event IDs.
 
 To verify outage behavior on a test stack, stop Kafka while leaving the ingestor running, then run `make test-outage`. The test expects the ingestor to stay live, become unready, and explicitly reject the export. Run `make up` to restore the stack.
+
+## Trace processing
+
+At startup, the processor applies the versioned SQL migration in a transaction. It consumes one Kafka record at a time in the `traceflow-trace-processor` group with automatic commits disabled. A valid log is complete for this group after validation. It stays in Kafka for the future analytical consumer.
+
+Span rows are keyed by trace and span ID. A transaction upserts the full envelope and recomputes the trace summary from its stored spans. The latest Kafka offset wins within a partition. If the same span appears across partitions, the higher partition number is the deterministic tie-breaker. Keep Kafka topic offsets and the PostgreSQL data volume together when resetting a local environment. The summary selects the earliest parentless span as the root and leaves the root empty while it is missing. Nanosecond bounds are retained as integers.
+
+The processor commits an offset after PostgreSQL commits or after Kafka acknowledges an invalid record on `traceflow.telemetry.dlq.v1`. The dead-letter record carries the original bytes in its value and the source topic, partition, offset, key, and error in its headers. Very large malformed payloads include a bounded preview, original size, and SHA-256 digest. Provision both topics explicitly on brokers with automatic creation disabled.
+
+Transient database, dead-letter, and offset-commit failures get up to three attempts each, with a three-second attempt timeout and jittered exponential backoff. If a failure persists, the processor exits with the record uncommitted and Compose restarts it. A crash between the dead-letter acknowledgment and the source commit can produce another dead-letter record with the same source-position key.
+
+Run the crash tests on a disposable local stack. The tests use real Kafka offsets and PostgreSQL rows, kill the worker at controlled points, and restart it in the same consumer group.
+
+```sh
+make up
+docker compose stop processor
+make test-recovery
+make up
+```
 
 ## Verification
 
 Milestone 1 passed local formatting, vet, unit and race tests, and the Go build. The Docker Compose smoke test and real Kafka integration tests passed. The live outage test confirmed that the ingestor stayed live, reported itself unready, and returned `Unavailable` while Kafka was stopped. Exports succeeded again after Kafka restarted without an ingestor restart.
 
-Hosted GitHub Actions execution remains unverified until the repository is published to GitHub.
+Milestone 2 passed local build, race checks, and integration tests. The recovery tests verified replay after a worker kill between the PostgreSQL commit and Kafka commit, and after a kill before dead-letter publication. A blocked PostgreSQL transaction exhausted its retries with no offset advance. A separate Compose check verified automatic recovery after PostgreSQL stopped and restarted. These checks used single-node Kafka and PostgreSQL services.

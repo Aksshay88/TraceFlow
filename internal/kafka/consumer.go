@@ -19,22 +19,27 @@ type Consumer struct {
 }
 
 func NewConsumer(brokers []string, group string) (*Consumer, error) {
-	return newConsumer(brokers, group)
+	return newConsumer(brokers, TelemetryTopic, group)
 }
 
 func NewParquetConsumer(brokers []string, group string) (*Consumer, error) {
 	const maxFetchBuffers = 4 << 20
-	return newConsumer(brokers, group,
+	return newConsumer(brokers, TelemetryTopic, group,
 		kgo.BrokerMaxReadBytes(maxFetchBuffers),
 		kgo.MaxDecompressBatchBytes(maxFetchBuffers),
 	)
 }
 
-func newConsumer(brokers []string, group string, extra ...kgo.Opt) (*Consumer, error) {
+// NewTopicConsumer creates an independent, manually committed subscription.
+func NewTopicConsumer(brokers []string, topic, group string) (*Consumer, error) {
+	return newConsumer(brokers, topic, group)
+}
+
+func newConsumer(brokers []string, topic, group string, extra ...kgo.Opt) (*Consumer, error) {
 	options := []kgo.Opt{
 		kgo.SeedBrokers(brokers...),
 		kgo.AllowAutoTopicCreation(),
-		kgo.ConsumeTopics(TelemetryTopic),
+		kgo.ConsumeTopics(topic),
 		kgo.ConsumerGroup(group),
 		kgo.DisableAutoCommit(),
 		kgo.BlockRebalanceOnPoll(),

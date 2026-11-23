@@ -22,6 +22,7 @@ exporters:
     sending_queue:
       queue_size: 64
     retry_on_failure:
+      max_interval: 2s
       max_elapsed_time: 10s
 
 service:

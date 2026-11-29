@@ -38,6 +38,7 @@ type Row struct {
 }
 
 type Catalog interface {
+	BackfillTraceIDs(context.Context, func(string) ([]string, error)) error
 	RegisterParquetBatch(context.Context, []string, func([]string) ([]storage.Manifest, error)) error
 	RecoverParquetFiles(context.Context, func([]string) error) error
 }
@@ -76,6 +77,28 @@ func Open(ctx context.Context, directory string, catalog Catalog) (*Writer, erro
 	}); err != nil {
 		w.Close()
 		return nil, fmt.Errorf("recover Parquet directory: %w", err)
+	}
+	if err := catalog.BackfillTraceIDs(ctx, func(relative string) ([]string, error) {
+		path, err := storage.ResolveParquetPath(root, relative)
+		if err != nil {
+			return nil, err
+		}
+		records, err := parquetfile.ReadFile[struct {
+			TraceID string `parquet:"trace_id"`
+		}](path)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]string, 0, len(records))
+		for _, r := range records {
+			if r.TraceID != "" && !slices.Contains(ids, r.TraceID) {
+				ids = append(ids, r.TraceID)
+			}
+		}
+		return ids, nil
+	}); err != nil {
+		w.Close()
+		return nil, fmt.Errorf("index registered Parquet files: %w", err)
 	}
 	return w, nil
 }
@@ -237,7 +260,13 @@ func (w *Writer) writeFile(key partitionKey, rows []Row) (storage.Manifest, erro
 	}
 	first := slices.MinFunc(rows, compareTime)
 	last := slices.MaxFunc(rows, compareTime)
-	return storage.Manifest{
+	traceIDs := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.TraceID != "" && !slices.Contains(traceIDs, row.TraceID) {
+			traceIDs = append(traceIDs, row.TraceID)
+		}
+	}
+	return storage.Manifest{TraceIDs: traceIDs,
 		Signal: key.signal, Service: key.service, Date: key.date,
 		Path: filepath.ToSlash(filepath.Join(relativeDir, name)), Count: int64(len(rows)),
 		MinTimeNS: first.TimeNS, MaxTimeNS: last.TimeNS,

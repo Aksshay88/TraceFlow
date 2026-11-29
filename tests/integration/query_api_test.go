@@ -23,6 +23,7 @@ import (
 	trace "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"traceflow/internal/correlation"
+	"traceflow/internal/investigator"
 	"traceflow/internal/storage"
 )
 
@@ -156,11 +157,18 @@ func TestQueryAPIIntegration(t *testing.T) {
 		t.Fatalf("log pagination = %+v, err=%v", secondLogs, err)
 	}
 	a, b := firstLogs.Items[0], secondLogs.Items[0]
-	bodies := []string{a.Envelope.Body, b.Envelope.Body}
+	bodies := []string{fmt.Sprint(a.Envelope.Body), fmt.Sprint(b.Envelope.Body)}
 	slices.Sort(bodies)
 	if a.EventID >= b.EventID || a.TimeNS != int64(logStamp) || b.TimeNS != int64(logStamp) ||
 		!slices.Equal(bodies, []string{"first", "second"}) {
 		t.Fatalf("unexpected log ordering or envelope: %+v %+v", a, b)
+	}
+	bundle, err := investigator.Collect(detail.Trace, &detail.Graph, []investigator.Log{
+		{EventID: a.EventID, TimeNS: a.TimeNS, Service: service, Body: fmt.Sprint(a.Envelope.Body)},
+		{EventID: b.EventID, TimeNS: b.TimeNS, Service: service, Body: fmt.Sprint(b.Envelope.Body)},
+	})
+	if err != nil || bundle.TraceID != failedID || len(bundle.Evidence) < 4 || len(bundle.Timeline) < 2 {
+		t.Fatalf("persisted trace and logs produced no usable evidence bundle: %+v err=%v", bundle, err)
 	}
 	var emptyLogs apiPage[apiLog]
 	endLog := time.Unix(0, int64(logStamp)).UTC().Format(time.RFC3339Nano)
@@ -217,7 +225,7 @@ type apiLog struct {
 	EventID  string `json:"event_id"`
 	TimeNS   int64  `json:"time_ns"`
 	Envelope struct {
-		Body string `json:"body"`
+		Body any `json:"body"`
 	} `json:"envelope"`
 }
 

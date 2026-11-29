@@ -149,6 +149,8 @@ services:
       parquet-writer:
         condition: service_started
     environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       QUERY_API_BIND_HOST: 0.0.0.0
       QUERY_API_PORT: ${QUERY_API_PORT:-8080}
       QUERY_API_ALLOWED_ORIGINS: ${QUERY_API_ALLOWED_ORIGINS-http://localhost:3000,http://127.0.0.1:3000}
@@ -159,12 +161,28 @@ services:
     volumes:
       - parquet-data:/data/telemetry:ro
     healthcheck:
-      test: [CMD-SHELL, 'wget -q -T 3 -O /dev/null "http://127.0.0.1:$$QUERY_API_PORT/readyz"']
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/$$QUERY_API_PORT && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]]"]
       interval: 5s
       timeout: 4s
       retries: 8
       start_period: 10s
     stop_grace_period: 15s
+
+  dashboard:
+    build:
+      context: ./dashboard
+    depends_on:
+      query-api:
+        condition: service_healthy
+    environment:
+      TRACEFLOW_API_URL: http://query-api:${QUERY_API_PORT:-8080}
+    ports:
+      - '127.0.0.1:${DASHBOARD_PORT:-3000}:3000'
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
 
   otel-collector:
     image: otel/opentelemetry-collector:0.165.0

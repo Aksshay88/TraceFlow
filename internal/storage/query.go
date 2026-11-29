@@ -59,3 +59,17 @@ type FailedRequest struct {
 	StartNS    int64   `json:"start_time_ns"`
 	DurationMS float64 `json:"duration_ms"`
 }
+
+type IncidentSummary struct {
+	ID      string `json:"id"`
+	TraceID string `json:"trace_id"`
+	Summary string `json:"summary"`
+}
+
+type Overview struct {
+	TraceCount    int64 `json:"trace_count"`
+	ServiceCount  int64 `json:"service_count"`
+	IncidentCount int64 `json:"incident_count"`
+	RecentTraces  int64 `json:"recent_traces"`
+	RecentErrors  int64 `json:"recent_errors"`
+}

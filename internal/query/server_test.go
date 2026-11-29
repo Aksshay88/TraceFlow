@@ -204,8 +204,12 @@ func TestServedOpenAPIIncludesEveryRoute(t *testing.T) {
 	}
 	paths := []string{"/healthz", "/readyz", "/openapi.json", "/api/v1/traces", "/api/v1/traces/{trace_id}",
 		"/api/v1/traces/{trace_id}/logs", "/api/v1/services", "/api/v1/services/{service}/summary"}
-	if len(doc.Paths) != len(paths) {
-		t.Errorf("document has %d routes, want %d", len(doc.Paths), len(paths))
+	paths = append(paths, "/api/v1/overview", "/api/v1/incidents/{incident_id}", "/api/v1/incidents/recent")
+	if len(doc.Paths["/api/v1/incidents"]["post"]) == 0 {
+		t.Error("missing POST /api/v1/incidents")
+	}
+	if len(doc.Paths) != len(paths)+1 {
+		t.Errorf("document has %d routes, want %d", len(doc.Paths), len(paths)+1)
 	}
 	for _, path := range paths {
 		if len(doc.Paths[path]["get"]) == 0 {
@@ -256,8 +260,69 @@ func (backend) ServiceSummary(context.Context, string, int64, int64) (storage.Se
 
 func (b backend) QueryReady(context.Context) error { return b.databaseErr }
 
+func (backend) PersistInvestigation(context.Context, string, []byte, []byte) (string, error) {
+	return "", nil
+}
+
+func (backend) Investigation(context.Context, string) ([]byte, []byte, error) {
+	return nil, nil, storage.ErrNotFound
+}
+
 func (b backend) Ping(context.Context) error { return b.duckErr }
 
 func (backend) TraceLogsPage(context.Context, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error) {
 	return nil, nil
+}
+
+type failingIncidentStore struct{ backend }
+
+func (failingIncidentStore) TraceDetails(_ context.Context, id string) (storage.TraceSummary, []telemetry.Envelope, error) {
+	return storage.TraceSummary{TraceID: id, StartNS: 1, EndNS: 2}, []telemetry.Envelope{{
+		TraceID: id, SpanID: "0101010101010101", SignalType: telemetry.SignalSpan,
+		ServiceName: "payment", Span: &telemetry.Span{Status: "ERROR", StartTimeUnixNano: 1, EndTimeUnixNano: 2},
+	}}, nil
+}
+
+func (failingIncidentStore) PersistInvestigation(context.Context, string, []byte, []byte) (string, error) {
+	return "", errors.New("storage unavailable")
+}
+
+func TestIncidentPersistenceFailure(t *testing.T) {
+	h := New(failingIncidentStore{}, backend{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/incidents", strings.NewReader(`{"trace_id":"`+exampleID+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(w, req)
+	checkError(t, w, http.StatusInternalServerError, "internal_error")
+	if strings.Contains(w.Body.String(), "storage unavailable") {
+		t.Fatal("storage details leaked")
+	}
+}
+
+func TestIncidentRejectsCrossOriginAndNonJSONWrites(t *testing.T) {
+	handler := testHandler(backend{}, []string{"http://localhost:3000"})
+	for _, tt := range []struct {
+		origin      string
+		contentType string
+		want        int
+		code        string
+	}{
+		{"http://example.org", "application/json", 403, "cors_denied"},
+		{"", "text/plain", 415, "unsupported_media_type"},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/incidents", strings.NewReader(`{"trace_id":"`+exampleID+`"}`))
+		req.Header.Set("Origin", tt.origin)
+		req.Header.Set("Content-Type", tt.contentType)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		checkError(t, w, tt.want, tt.code)
+	}
+}
+
+func (backend) RecentIncidents(context.Context, int) ([]storage.IncidentSummary, error) {
+	return nil, nil
+}
+
+func (backend) Overview(context.Context, int64) (storage.Overview, error) {
+	return storage.Overview{}, nil
 }

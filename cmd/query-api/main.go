@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"traceflow/internal/config"
+	"traceflow/internal/investigator"
 	"traceflow/internal/query"
 	"traceflow/internal/storage/duckdb"
 	"traceflow/internal/storage/postgres"
@@ -42,9 +43,20 @@ func run(logger *slog.Logger) error {
 	}
 	defer engine.Close()
 
+	var provider investigator.Provider
+	if base, model := os.Getenv("OLLAMA_BASE_URL"), os.Getenv("OLLAMA_MODEL"); model != "" {
+		if base == "" {
+			base = "http://localhost:11434"
+		}
+		ollama, err := investigator.NewOllama(base, model)
+		if err != nil {
+			return err
+		}
+		provider = ollama
+	}
 	server := &http.Server{
 		Addr:              cfg.Address,
-		Handler:           query.New(store, engine, cfg.AllowedOrigins, logger),
+		Handler:           query.New(store, engine, cfg.AllowedOrigins, logger, provider),
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      12 * time.Second,

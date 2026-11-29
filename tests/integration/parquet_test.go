@@ -79,6 +79,12 @@ func TestParquetIntegration(t *testing.T) {
 	if len(paths) != 1 || !strings.HasPrefix(paths[0], "logs/date="+time.Unix(0, now).UTC().Format(time.DateOnly)+"/service=~") {
 		t.Fatalf("unsafe service did not land in its sanitized UTC partition: %v", paths)
 	}
+	unrelated, err := f.store.ParquetPaths(f.ctx, storage.FileFilter{
+		Signal: "log", Service: logService, TraceID: randomTraceID(), StartNS: window.StartNS, EndNS: window.EndNS, Limit: 1,
+	})
+	if err != nil || len(unrelated) != 0 {
+		t.Fatalf("manifest returned unrelated trace files: %v, %v", unrelated, err)
+	}
 	original := filepath.Join(f.root, paths[0])
 	bytes, err := os.ReadFile(original)
 	if err != nil {

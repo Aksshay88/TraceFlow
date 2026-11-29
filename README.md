@@ -2,11 +2,9 @@
 
 TraceFlow is a self-hosted observability and incident investigation platform under development. It is designed to correlate distributed traces and logs and produce incident reports linked to the underlying telemetry.
 
-## Implementation progress
+## Architecture and status
 
-Milestone 0 established the Go monorepo and local Kafka and PostgreSQL infrastructure. Milestone 1 added OTLP gRPC ingestion for traces and logs. Milestone 2 added reliable PostgreSQL trace processing. Milestone 3 added trace graph reconstruction. Milestone 4 added replay-safe Parquet storage and DuckDB analytics. Milestone 5 adds the HTTP query API.
-
-The [implementation specification](IMPLEMENTATION.md) defines the data flow from OpenTelemetry through Kafka to trace and analytical storage, the Query API, the dashboard, and the investigator. Milestone 6 covers the demo environment.
+See the [architecture](docs/architecture.md), [implementation specification](IMPLEMENTATION.md), and [verification checklist](REMAINING_WORK.md).
 
 ## Run locally
 
@@ -14,9 +12,8 @@ Install Go 1.26 or newer, Make, and Docker with the Compose plugin. Local Go che
 
 ```sh
 cp .env.example .env
-make check
 make smoke
-make test-integration
+make demo-payment-timeout
 ```
 
 `make check` verifies Go formatting, runs `go vet`, tests and race detection, builds Go packages, and validates the Compose configuration. `make smoke` builds the services and waits for the query API to become ready. `make test-integration` verifies ingestion, persistence, correlation, analytics, and the HTTP endpoints against the live stack. CI runs these checks on pushes and pull requests.
@@ -27,6 +24,8 @@ make test-integration
 | PostgreSQL | `postgres:5432` | `127.0.0.1:5432` |
 | OTLP gRPC | `ingestor:4317` | `127.0.0.1:4317` |
 | Ingestor diagnostics | `ingestor:8081` | `127.0.0.1:8081` |
+| Demo gateway | `demo-gateway:8080` | `127.0.0.1:8090` |
+| Dashboard | `dashboard:3000` | `127.0.0.1:3000` |
 | Query API | `query-api:8080` | `127.0.0.1:8080` |
 
 The host ports bind to loopback. To change them, set `KAFKA_HOST_PORT`, `POSTGRES_HOST_PORT`, `OTLP_GRPC_PORT`, `INGESTOR_HTTP_PORT`, or `QUERY_API_PORT` in `.env`. Tests with custom endpoints accept `TRACEFLOW_INTEGRATION_BROKER`, `TRACEFLOW_INTEGRATION_OTLP`, `TRACEFLOW_INTEGRATION_DIAGNOSTICS`, `TRACEFLOW_INTEGRATION_POSTGRES`, and `TRACEFLOW_INTEGRATION_QUERY_API`. Use HTTP URLs for diagnostics and the API, and a host-facing DSN for PostgreSQL tests. If you change the database name, user, or password, update the Compose-network `POSTGRES_DSN` to match. PostgreSQL applies its initialization settings when the data volume is first created.
@@ -34,6 +33,23 @@ The host ports bind to loopback. To change them, set `KAFKA_HOST_PORT`, `POSTGRE
 `.env.example` contains public local-development defaults. Keep real credentials in your ignored `.env` or your deployment's secret store.
 
 Use `docker compose logs ingestor processor parquet-writer query-api kafka postgres` to inspect startup failures. Run `make down` to stop the services and keep their named data volumes.
+
+## Investigate a demo order
+
+Open the [overview](http://localhost:3000/overview) to see service and error counts. The [incidents page](http://localhost:3000/incidents) lists the latest saved reports. Search for the timeout trace using the ERROR filter, open it, and select **Investigate trace**. The resulting report links each observation to evidence. Use the returned trace ID to identify the order when several demo traces are present.
+
+```sh
+make demo-success
+make demo-payment-unavailable
+make demo-database-failure
+make demo-duplicate-event
+make demo-worker-crash
+make demo-delayed-processing
+```
+
+![Investigation for a demo payment timeout](docs/dashboard-investigation.png)
+
+The local timeout baseline completed 10 traces and recorded a 9.15 ms median incident request. See the [measured baseline](docs/benchmarks.md), [benchmark commands](benchmarks/README.md), [incident investigation](docs/ai-investigation.md), and [recovery notes](docs/reliability.md).
 
 ## OTLP ingestion
 
@@ -94,7 +110,7 @@ The Go DuckDB engine exposes error counts, p50/p95/p99 latencies, trace logs, in
 
 ## Query API
 
-The API serves read-only JSON on `http://127.0.0.1:8080` by default. Its [OpenAPI document](internal/query/openapi.json) is also available at `GET /openapi.json`.
+The API serves JSON on `http://127.0.0.1:8080` by default. Its [OpenAPI document](internal/query/openapi.json) is also available at `GET /openapi.json`.
 
 | Endpoint | Response |
 | --- | --- |
@@ -126,3 +142,7 @@ Milestone 3 passed local build and race checks, the live OTLP-to-PostgreSQL corr
 Milestone 4 passed local build and race checks, the Compose smoke test, all five DuckDB integration queries, and replay recovery. The tests kill the writer after file rename and again after manifest commit, before the Kafka offset commit. They verify that abandoned files are removed, registered files survive, and a duplicate at a new offset leaves query counts unchanged. The writer's Compose volume also retained files when its container was recreated. Host power loss was outside these process-level tests.
 
 Milestone 5 passed local formatting, build, unit and race checks, Compose startup, live HTTP integration tests, storage recovery tests, and the Kafka outage regression. The OpenAPI document passed schema validation, and representative live responses matched its response types.
+
+Milestones 6–9 passed local formatting, vet, Go unit and race tests, build and Compose validation. A clean Compose project passed the ingestion, query, seven demo, and processor and Parquet recovery tests. The PostgreSQL readiness and Kafka export checks passed during injected outages. Chromium verified a real payment-timeout investigation and keyboard navigation to a cited evidence item.
+
+Run live checks against the started stack with `make test-integration` and `make test-demo`. For the browser test, run `npm ci`, `npx playwright install chromium`, and `npm run test:e2e` in `dashboard`.

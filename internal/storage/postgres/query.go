@@ -147,11 +147,56 @@ func (s *Store) ServiceSummary(ctx context.Context, service string, start, end i
 
 func (s *Store) QueryReady(ctx context.Context) error {
 	var ready bool
-	if err := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = 3)").Scan(&ready); err != nil {
+	if err := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = 5)").Scan(&ready); err != nil {
 		return err
 	}
 	if !ready {
 		return errors.New("query schema is not ready")
 	}
 	return nil
+}
+
+func (s *Store) PersistInvestigation(ctx context.Context, traceID string, evidence, report []byte) (string, error) {
+	var id string
+	err := s.pool.QueryRow(ctx, `INSERT INTO investigations(id,trace_id,status,evidence,report,summary)
+		VALUES(gen_random_uuid(),$1,'complete',$2::jsonb,$3::jsonb,$4) RETURNING id::text`, traceID, evidence, report, extractSummary(report)).Scan(&id)
+	if err != nil {
+		return "", fmt.Errorf("persist investigation: %w", err)
+	}
+	return id, nil
+}
+
+func extractSummary(raw []byte) string {
+	var r struct {
+		Summary string `json:"summary"`
+	}
+	_ = json.Unmarshal(raw, &r)
+	return r.Summary
+}
+
+func (s *Store) Investigation(ctx context.Context, id string) ([]byte, []byte, error) {
+	var evidence, report []byte
+	err := s.pool.QueryRow(ctx, `SELECT evidence,report FROM investigations WHERE id=$1::uuid`, id).Scan(&evidence, &report)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, storage.ErrNotFound
+	}
+	return evidence, report, err
+}
+
+func (s *Store) RecentIncidents(ctx context.Context, limit int) ([]storage.IncidentSummary, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id::text, trace_id, COALESCE(summary,'') FROM investigations ORDER BY created_at DESC, id DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[storage.IncidentSummary])
+}
+
+func (s *Store) Overview(ctx context.Context, since int64) (storage.Overview, error) {
+	var result storage.Overview
+	err := s.pool.QueryRow(ctx, `SELECT count(*),
+	    (SELECT count(DISTINCT service_name) FROM spans), (SELECT count(*) FROM investigations),
+	    count(*) FILTER (WHERE start_time_ns >= $1),
+	    count(*) FILTER (WHERE start_time_ns >= $1 AND error_count > 0)
+	    FROM traces`, since).Scan(&result.TraceCount, &result.ServiceCount, &result.IncidentCount, &result.RecentTraces, &result.RecentErrors)
+	return result, err
 }

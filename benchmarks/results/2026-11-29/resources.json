@@ -1,0 +1,408 @@
+{
+  "samples": [
+    {
+      "utc": "2026-11-29T03:51:56.743302+00:00",
+      "resources": {
+        "traceflow-dashboard-1": {
+          "cpu_percent": 8.81,
+          "memory": "113.3MiB / 15.58GiB"
+        },
+        "traceflow-demo-gateway-1": {
+          "cpu_percent": 0.12,
+          "memory": "8.145MiB / 15.58GiB"
+        },
+        "traceflow-demo-inventory-1": {
+          "cpu_percent": 0.17,
+          "memory": "10.3MiB / 15.58GiB"
+        },
+        "traceflow-demo-notification-1": {
+          "cpu_percent": 0.22,
+          "memory": "8.648MiB / 15.58GiB"
+        },
+        "traceflow-demo-order-1": {
+          "cpu_percent": 0.21,
+          "memory": "9.836MiB / 15.58GiB"
+        },
+        "traceflow-demo-payment-1": {
+          "cpu_percent": 0.13,
+          "memory": "7.852MiB / 15.58GiB"
+        },
+        "traceflow-ingestor-1": {
+          "cpu_percent": 0.21,
+          "memory": "22.7MiB / 15.58GiB"
+        },
+        "traceflow-kafka-1": {
+          "cpu_percent": 1.68,
+          "memory": "542.1MiB / 15.58GiB"
+        },
+        "traceflow-ollama-1": {
+          "cpu_percent": 0.0,
+          "memory": "498.4MiB / 15.58GiB"
+        },
+        "traceflow-otel-collector-1": {
+          "cpu_percent": 0.58,
+          "memory": "114.2MiB / 15.58GiB"
+        },
+        "traceflow-parquet-writer-1": {
+          "cpu_percent": 0.54,
+          "memory": "12.47MiB / 15.58GiB"
+        },
+        "traceflow-postgres-1": {
+          "cpu_percent": 3.07,
+          "memory": "87.1MiB / 15.58GiB"
+        },
+        "traceflow-processor-1": {
+          "cpu_percent": 0.39,
+          "memory": "7.297MiB / 15.58GiB"
+        },
+        "traceflow-query-api-1": {
+          "cpu_percent": 2.81,
+          "memory": "39MiB / 15.58GiB"
+        }
+      },
+      "group_lag_records": {
+        "traceflow-parquet-writer": 14,
+        "traceflow-trace-processor": 0
+      },
+      "registered_files": 1473,
+      "registered_records": 2884
+    },
+    {
+      "utc": "2026-11-29T03:52:06.106806+00:00",
+      "resources": {
+        "traceflow-dashboard-1": {
+          "cpu_percent": 0.07,
+          "memory": "113.3MiB / 15.58GiB"
+        },
+        "traceflow-demo-gateway-1": {
+          "cpu_percent": 0.13,
+          "memory": "8.465MiB / 15.58GiB"
+        },
+        "traceflow-demo-inventory-1": {
+          "cpu_percent": 0.19,
+          "memory": "10.55MiB / 15.58GiB"
+        },
+        "traceflow-demo-notification-1": {
+          "cpu_percent": 0.24,
+          "memory": "8.859MiB / 15.58GiB"
+        },
+        "traceflow-demo-order-1": {
+          "cpu_percent": 0.92,
+          "memory": "10.19MiB / 15.58GiB"
+        },
+        "traceflow-demo-payment-1": {
+          "cpu_percent": 0.12,
+          "memory": "7.977MiB / 15.58GiB"
+        },
+        "traceflow-ingestor-1": {
+          "cpu_percent": 0.18,
+          "memory": "22.8MiB / 15.58GiB"
+        },
+        "traceflow-kafka-1": {
+          "cpu_percent": 111.02,
+          "memory": "542.3MiB / 15.58GiB"
+        },
+        "traceflow-ollama-1": {
+          "cpu_percent": 0.0,
+          "memory": "498.4MiB / 15.58GiB"
+        },
+        "traceflow-otel-collector-1": {
+          "cpu_percent": 0.52,
+          "memory": "115.3MiB / 15.58GiB"
+        },
+        "traceflow-parquet-writer-1": {
+          "cpu_percent": 0.54,
+          "memory": "12.77MiB / 15.58GiB"
+        },
+        "traceflow-postgres-1": {
+          "cpu_percent": 3.22,
+          "memory": "87.48MiB / 15.58GiB"
+        },
+        "traceflow-processor-1": {
+          "cpu_percent": 0.37,
+          "memory": "7.703MiB / 15.58GiB"
+        },
+        "traceflow-query-api-1": {
+          "cpu_percent": 2.45,
+          "memory": "41.45MiB / 15.58GiB"
+        }
+      },
+      "group_lag_records": {
+        "traceflow-parquet-writer": 0,
+        "traceflow-trace-processor": 0
+      },
+      "registered_files": 1545,
+      "registered_records": 2996
+    },
+    {
+      "utc": "2026-11-29T03:52:15.483656+00:00",
+      "resources": {
+        "traceflow-dashboard-1": {
+          "cpu_percent": 0.0,
+          "memory": "113.3MiB / 15.58GiB"
+        },
+        "traceflow-demo-gateway-1": {
+          "cpu_percent": 0.67,
+          "memory": "8.684MiB / 15.58GiB"
+        },
+        "traceflow-demo-inventory-1": {
+          "cpu_percent": 0.16,
+          "memory": "10.77MiB / 15.58GiB"
+        },
+        "traceflow-demo-notification-1": {
+          "cpu_percent": 0.21,
+          "memory": "9MiB / 15.58GiB"
+        },
+        "traceflow-demo-order-1": {
+          "cpu_percent": 0.78,
+          "memory": "10.2MiB / 15.58GiB"
+        },
+        "traceflow-demo-payment-1": {
+          "cpu_percent": 0.13,
+          "memory": "8.336MiB / 15.58GiB"
+        },
+        "traceflow-ingestor-1": {
+          "cpu_percent": 0.11,
+          "memory": "22.93MiB / 15.58GiB"
+        },
+        "traceflow-kafka-1": {
+          "cpu_percent": 1.87,
+          "memory": "542MiB / 15.58GiB"
+        },
+        "traceflow-ollama-1": {
+          "cpu_percent": 0.0,
+          "memory": "498.4MiB / 15.58GiB"
+        },
+        "traceflow-otel-collector-1": {
+          "cpu_percent": 0.16,
+          "memory": "116.6MiB / 15.58GiB"
+        },
+        "traceflow-parquet-writer-1": {
+          "cpu_percent": 0.54,
+          "memory": "12.69MiB / 15.58GiB"
+        },
+        "traceflow-postgres-1": {
+          "cpu_percent": 0.88,
+          "memory": "87.68MiB / 15.58GiB"
+        },
+        "traceflow-processor-1": {
+          "cpu_percent": 0.17,
+          "memory": "7.992MiB / 15.58GiB"
+        },
+        "traceflow-query-api-1": {
+          "cpu_percent": 2.08,
+          "memory": "41.93MiB / 15.58GiB"
+        }
+      },
+      "group_lag_records": {
+        "traceflow-parquet-writer": 14,
+        "traceflow-trace-processor": 0
+      },
+      "registered_files": 1617,
+      "registered_records": 3108
+    },
+    {
+      "utc": "2026-11-29T03:52:24.821218+00:00",
+      "resources": {
+        "traceflow-dashboard-1": {
+          "cpu_percent": 0.03,
+          "memory": "113.3MiB / 15.58GiB"
+        },
+        "traceflow-demo-gateway-1": {
+          "cpu_percent": 0.95,
+          "memory": "8.711MiB / 15.58GiB"
+        },
+        "traceflow-demo-inventory-1": {
+          "cpu_percent": 0.16,
+          "memory": "10.96MiB / 15.58GiB"
+        },
+        "traceflow-demo-notification-1": {
+          "cpu_percent": 0.24,
+          "memory": "9.254MiB / 15.58GiB"
+        },
+        "traceflow-demo-order-1": {
+          "cpu_percent": 0.98,
+          "memory": "10.24MiB / 15.58GiB"
+        },
+        "traceflow-demo-payment-1": {
+          "cpu_percent": 0.14,
+          "memory": "8.34MiB / 15.58GiB"
+        },
+        "traceflow-ingestor-1": {
+          "cpu_percent": 0.3,
+          "memory": "23.12MiB / 15.58GiB"
+        },
+        "traceflow-kafka-1": {
+          "cpu_percent": 8.64,
+          "memory": "548MiB / 15.58GiB"
+        },
+        "traceflow-ollama-1": {
+          "cpu_percent": 0.0,
+          "memory": "498.4MiB / 15.58GiB"
+        },
+        "traceflow-otel-collector-1": {
+          "cpu_percent": 0.65,
+          "memory": "117.8MiB / 15.58GiB"
+        },
+        "traceflow-parquet-writer-1": {
+          "cpu_percent": 0.08,
+          "memory": "12.49MiB / 15.58GiB"
+        },
+        "traceflow-postgres-1": {
+          "cpu_percent": 1.18,
+          "memory": "87.88MiB / 15.58GiB"
+        },
+        "traceflow-processor-1": {
+          "cpu_percent": 0.51,
+          "memory": "7.992MiB / 15.58GiB"
+        },
+        "traceflow-query-api-1": {
+          "cpu_percent": 1.28,
+          "memory": "41.92MiB / 15.58GiB"
+        }
+      },
+      "group_lag_records": {
+        "traceflow-parquet-writer": 14,
+        "traceflow-trace-processor": 0
+      },
+      "registered_files": 1680,
+      "registered_records": 3206
+    },
+    {
+      "utc": "2026-11-29T03:52:34.117248+00:00",
+      "resources": {
+        "traceflow-dashboard-1": {
+          "cpu_percent": 0.01,
+          "memory": "113.4MiB / 15.58GiB"
+        },
+        "traceflow-demo-gateway-1": {
+          "cpu_percent": 0.53,
+          "memory": "9.398MiB / 15.58GiB"
+        },
+        "traceflow-demo-inventory-1": {
+          "cpu_percent": 0.62,
+          "memory": "11.02MiB / 15.58GiB"
+        },
+        "traceflow-demo-notification-1": {
+          "cpu_percent": 0.69,
+          "memory": "9.465MiB / 15.58GiB"
+        },
+        "traceflow-demo-order-1": {
+          "cpu_percent": 0.82,
+          "memory": "10.79MiB / 15.58GiB"
+        },
+        "traceflow-demo-payment-1": {
+          "cpu_percent": 0.37,
+          "memory": "8.457MiB / 15.58GiB"
+        },
+        "traceflow-ingestor-1": {
+          "cpu_percent": 1.54,
+          "memory": "23.07MiB / 15.58GiB"
+        },
+        "traceflow-kafka-1": {
+          "cpu_percent": 9.08,
+          "memory": "559.6MiB / 15.58GiB"
+        },
+        "traceflow-ollama-1": {
+          "cpu_percent": 0.0,
+          "memory": "498.4MiB / 15.58GiB"
+        },
+        "traceflow-otel-collector-1": {
+          "cpu_percent": 2.92,
+          "memory": "120.2MiB / 15.58GiB"
+        },
+        "traceflow-parquet-writer-1": {
+          "cpu_percent": 2.15,
+          "memory": "13.29MiB / 15.58GiB"
+        },
+        "traceflow-postgres-1": {
+          "cpu_percent": 5.16,
+          "memory": "96.79MiB / 15.58GiB"
+        },
+        "traceflow-processor-1": {
+          "cpu_percent": 3.47,
+          "memory": "8.152MiB / 15.58GiB"
+        },
+        "traceflow-query-api-1": {
+          "cpu_percent": 8.89,
+          "memory": "45.56MiB / 15.58GiB"
+        }
+      },
+      "group_lag_records": {
+        "traceflow-parquet-writer": 8,
+        "traceflow-trace-processor": 0
+      },
+      "registered_files": 1875,
+      "registered_records": 3722
+    },
+    {
+      "utc": "2026-11-29T03:52:43.497823+00:00",
+      "resources": {
+        "traceflow-dashboard-1": {
+          "cpu_percent": 0.01,
+          "memory": "113.4MiB / 15.58GiB"
+        },
+        "traceflow-demo-gateway-1": {
+          "cpu_percent": 0.74,
+          "memory": "10.25MiB / 15.58GiB"
+        },
+        "traceflow-demo-inventory-1": {
+          "cpu_percent": 0.71,
+          "memory": "11.72MiB / 15.58GiB"
+        },
+        "traceflow-demo-notification-1": {
+          "cpu_percent": 0.74,
+          "memory": "10.25MiB / 15.58GiB"
+        },
+        "traceflow-demo-order-1": {
+          "cpu_percent": 1.27,
+          "memory": "11.99MiB / 15.58GiB"
+        },
+        "traceflow-demo-payment-1": {
+          "cpu_percent": 0.44,
+          "memory": "9.223MiB / 15.58GiB"
+        },
+        "traceflow-ingestor-1": {
+          "cpu_percent": 0.87,
+          "memory": "22.86MiB / 15.58GiB"
+        },
+        "traceflow-kafka-1": {
+          "cpu_percent": 27.81,
+          "memory": "559.4MiB / 15.58GiB"
+        },
+        "traceflow-ollama-1": {
+          "cpu_percent": 0.0,
+          "memory": "512.3MiB / 15.58GiB"
+        },
+        "traceflow-otel-collector-1": {
+          "cpu_percent": 1.03,
+          "memory": "121.4MiB / 15.58GiB"
+        },
+        "traceflow-parquet-writer-1": {
+          "cpu_percent": 2.01,
+          "memory": "14.35MiB / 15.58GiB"
+        },
+        "traceflow-postgres-1": {
+          "cpu_percent": 5.56,
+          "memory": "99.53MiB / 15.58GiB"
+        },
+        "traceflow-processor-1": {
+          "cpu_percent": 3.32,
+          "memory": "7.902MiB / 15.58GiB"
+        },
+        "traceflow-query-api-1": {
+          "cpu_percent": 12.13,
+          "memory": "55.27MiB / 15.58GiB"
+        }
+      },
+      "group_lag_records": {
+        "traceflow-parquet-writer": 0,
+        "traceflow-trace-processor": 0
+      },
+      "registered_files": 2295,
+      "registered_records": 5018
+    }
+  ],
+  "elapsed_s": 46.754521,
+  "parquet_records_per_s": 45.64264491128035
+}

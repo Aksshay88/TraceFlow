@@ -39,9 +39,9 @@ func (s *Store) RegisterParquetBatch(ctx context.Context, ids []string, write fu
 		for _, file := range files {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO parquet_files (id, signal_type, service_name, partition_date, file_path,
-				    record_count, min_timestamp_ns, max_timestamp_ns)
-				VALUES (gen_random_uuid(), $1, $2, $3::text::date, $4, $5, $6, $7)
-			`, file.Signal, file.Service, file.Date, file.Path, file.Count, file.MinTimeNS, file.MaxTimeNS); err != nil {
+				    record_count, min_timestamp_ns, max_timestamp_ns, trace_ids)
+				VALUES (gen_random_uuid(), $1, $2, $3::text::date, $4, $5, $6, $7, $8)
+			`, file.Signal, file.Service, file.Date, file.Path, file.Count, file.MinTimeNS, file.MaxTimeNS, file.TraceIDs); err != nil {
 				return fmt.Errorf("register Parquet file: %w", err)
 			}
 			count += file.Count
@@ -86,10 +86,45 @@ func (s *Store) ParquetPaths(ctx context.Context, filter storage.FileFilter) ([]
 		WHERE ($1::text = '' OR signal_type = $1)
 		  AND ($2::text = '' OR service_name = $2)
 		  AND max_timestamp_ns >= $3 AND min_timestamp_ns < $4
+		AND ($6::text = '' OR trace_ids IS NULL OR trace_ids @> ARRAY[$6::text])
 		ORDER BY file_path LIMIT $5
-	`, filter.Signal, filter.Service, filter.StartNS, filter.EndNS, filter.Limit)
+	`, filter.Signal, filter.Service, filter.StartNS, filter.EndNS, filter.Limit, filter.TraceID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// BackfillTraceIDs upgrades old immutable files in small committed batches.
+// Restarts resume at the remaining NULL rows.
+func (s *Store) BackfillTraceIDs(ctx context.Context, read func(string) ([]string, error)) error {
+	for {
+		var paths []string
+		err := s.withParquetCatalog(ctx, func(tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, "SELECT file_path FROM parquet_files WHERE trace_ids IS NULL ORDER BY file_path LIMIT 32")
+			if err != nil {
+				return err
+			}
+			paths, err = pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return err
+			}
+			for _, path := range paths {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				ids, err := read(path)
+				if err != nil {
+					return err
+				}
+				if _, err = tx.Exec(ctx, "UPDATE parquet_files SET trace_ids=$1 WHERE file_path=$2", ids, path); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil || len(paths) == 0 {
+			return err
+		}
+	}
 }

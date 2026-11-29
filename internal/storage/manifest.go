@@ -10,14 +10,15 @@ import (
 )
 
 type Manifest struct {
+	TraceIDs                    []string
 	Signal, Service, Date, Path string
 	Count, MinTimeNS, MaxTimeNS int64
 }
 
 type FileFilter struct {
-	Signal, Service string
-	StartNS, EndNS  int64
-	Limit           int
+	Signal, Service, TraceID string
+	StartNS, EndNS           int64
+	Limit                    int
 }
 
 var (

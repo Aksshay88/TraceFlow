@@ -2,14 +2,19 @@ package query
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"math"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
 
 	"traceflow/internal/correlation"
+	"traceflow/internal/investigator"
 	"traceflow/internal/storage"
 	"traceflow/internal/storage/duckdb"
 	"traceflow/internal/telemetry"
@@ -18,6 +23,74 @@ import (
 type page[T any] struct {
 	Items      []T    `json:"items"`
 	NextCursor string `json:"next_cursor,omitempty"`
+}
+
+func (s *server) createIncident(r *http.Request) (any, error) {
+	if _, err := params(r); err != nil {
+		return nil, err
+	}
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mediaType != "application/json" {
+		return nil, failure(http.StatusUnsupportedMediaType, "unsupported_media_type", "incident requests require application/json")
+	}
+	var request struct {
+		TraceID string `json:"trace_id"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		return nil, invalid("request must contain a valid trace_id")
+	}
+	if decoder.Decode(new(any)) != io.EOF || !telemetry.ValidTraceID(request.TraceID) {
+		return nil, invalid("request must contain a valid trace_id")
+	}
+	bundle, err := investigator.CollectTrace(r.Context(), s.store, s.logs, request.TraceID)
+	if err != nil {
+		return nil, err
+	}
+	report := investigator.Generate(r.Context(), bundle, s.provider)
+	if err := investigator.ValidateReport(report, bundle); err != nil {
+		return nil, err
+	}
+	evidenceJSON, err := json.Marshal(bundle)
+	if err != nil {
+		return nil, err
+	}
+	reportJSON, err := json.Marshal(report)
+	if err != nil {
+		return nil, err
+	}
+	id, err := s.store.PersistInvestigation(r.Context(), request.TraceID, evidenceJSON, reportJSON)
+	if err != nil {
+		return nil, err
+	}
+	return investigator.Investigation{ID: id, TraceID: request.TraceID, Status: "complete", Evidence: bundle, Report: report}, nil
+}
+
+func (s *server) getIncident(r *http.Request) (any, error) {
+	if _, err := params(r); err != nil {
+		return nil, err
+	}
+	id := r.PathValue("incident_id")
+	if len(id) != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' {
+		return nil, invalid("invalid incident ID")
+	}
+	if raw, err := hex.DecodeString(id[:8] + id[9:13] + id[14:18] + id[19:23] + id[24:]); err != nil || len(raw) != 16 {
+		return nil, invalid("invalid incident ID")
+	}
+	evidenceJSON, reportJSON, err := s.store.Investigation(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	var evidence investigator.Bundle
+	var report investigator.Report
+	if json.Unmarshal(evidenceJSON, &evidence) != nil || json.Unmarshal(reportJSON, &report) != nil {
+		return nil, errors.New("stored investigation is invalid")
+	}
+	if err := investigator.ValidateReport(report, evidence); err != nil {
+		return nil, fmt.Errorf("validate stored report: %w", err)
+	}
+	return investigator.Investigation{ID: id, TraceID: evidence.TraceID, Status: "complete", Evidence: evidence, Report: report}, nil
 }
 
 func paginate[T any](items []T, limit int, cursor func(T) string) page[T] {
@@ -230,4 +303,23 @@ func (s *server) serviceSummary(r *http.Request) (any, error) {
 		return nil, invalid("start_time must precede end_time")
 	}
 	return s.store.ServiceSummary(r.Context(), service, startNS, endNS)
+}
+
+func (s *server) recentIncidents(r *http.Request) (any, error) {
+	values, err := params(r, "limit")
+	if err != nil {
+		return nil, err
+	}
+	limit, err := pageLimit(values)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.store.RecentIncidents(r.Context(), limit)
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []storage.IncidentSummary{}
+	}
+	return page[storage.IncidentSummary]{Items: rows}, nil
 }

@@ -1,0 +1,40 @@
+{
+  "timestamp_utc": "2026-11-29T03:55:33.441949+00:00",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "logical_cpus": 14,
+  "scenario": "payment-timeout",
+  "requests": 269,
+  "target_seconds": 60,
+  "completed_requests_per_s": 4.446,
+  "workers": 4,
+  "elapsed_s": 60.5,
+  "completed_traces": 269,
+  "observed_spans": 1614,
+  "latency_ms": {
+    "order_http_ms": {
+      "p50": 502.72,
+      "p95": 504.6,
+      "p99": 519.0
+    },
+    "trace_visibility_ms": {
+      "p50": 820.5,
+      "p95": 1255.5,
+      "p99": 1571.16
+    },
+    "trace_query_ms": {
+      "p50": 1.89,
+      "p95": 2.78,
+      "p99": 3.31
+    },
+    "log_query_ms": {
+      "p50": 4.43,
+      "p95": 6.9,
+      "p99": 9.52
+    },
+    "incident_ms": {
+      "p50": 5.04,
+      "p95": 7.38,
+      "p99": 8.69
+    }
+  }
+}

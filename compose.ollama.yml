@@ -1,0 +1,12 @@
+# Optional overlay: docker compose -f docker-compose.yml -f compose.ollama.yml up -d
+services:
+  ollama:
+    image: ollama/ollama:0.12.11
+    volumes:
+      - ollama-models:/root/.ollama
+  query-api:
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-smollm2:135m}
+volumes:
+  ollama-models:

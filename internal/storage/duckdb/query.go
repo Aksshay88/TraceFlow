@@ -78,7 +78,7 @@ func (e *Engine) Close() error { return e.db.Close() }
 func (e *Engine) Ping(ctx context.Context) error { return e.db.PingContext(ctx) }
 
 func (e *Engine) ErrorsByService(ctx context.Context, window Window) ([]ServiceErrors, error) {
-	return selectRows(ctx, e, window, telemetry.SignalSpan, "", `
+	return selectRows(ctx, e, window, telemetry.SignalSpan, "", "", `
 		SELECT service_name, count(*), count(*) FILTER (WHERE status = 'ERROR')
 		FROM read_parquet(%s, hive_partitioning=false)
 		WHERE time_ns >= ? AND time_ns < ? AND signal_type = 'span'
@@ -89,7 +89,7 @@ func (e *Engine) ErrorsByService(ctx context.Context, window Window) ([]ServiceE
 }
 
 func (e *Engine) LatencyByService(ctx context.Context, window Window) ([]ServiceLatency, error) {
-	return selectRows(ctx, e, window, telemetry.SignalSpan, "", `
+	return selectRows(ctx, e, window, telemetry.SignalSpan, "", "", `
 		SELECT service_name, count(*),
 		    quantile_cont(duration_ns, 0.50), quantile_cont(duration_ns, 0.95), quantile_cont(duration_ns, 0.99)
 		FROM read_parquet(%s, hive_partitioning=false)
@@ -130,7 +130,7 @@ func (e *Engine) events(ctx context.Context, window Window, signal, service, tra
 	if after != nil {
 		afterTime, afterID = after.TimeNS, after.EventID
 	}
-	return selectRows(ctx, e, window, signal, service, `
+	return selectRows(ctx, e, window, signal, service, traceID, `
 		SELECT event_id, signal_type, service_name, trace_id, span_id, time_ns,
 		    duration_ns, status, operation, severity_number, severity_text, envelope_json
 		FROM read_parquet(%s, hive_partitioning=false)
@@ -148,7 +148,7 @@ func (e *Engine) events(ctx context.Context, window Window, signal, service, tra
 
 // selectRows uses only fixed SQL templates owned by this package. Both
 // manifest-resolved filenames and query filters are bound as parameters.
-func selectRows[T any](ctx context.Context, e *Engine, window Window, signal, service, query string, filters []any, scan func(*sql.Rows, *T) error) ([]T, error) {
+func selectRows[T any](ctx context.Context, e *Engine, window Window, signal, service, traceID, query string, filters []any, scan func(*sql.Rows, *T) error) ([]T, error) {
 	if window.StartNS < 0 || window.EndNS <= window.StartNS {
 		return nil, errors.New("query window must have a nonnegative start and a later end")
 	}
@@ -162,7 +162,7 @@ func selectRows[T any](ctx context.Context, e *Engine, window Window, signal, se
 	}
 
 	paths, err := e.catalog.ParquetPaths(ctx, storage.FileFilter{
-		Signal: signal, Service: service, StartNS: window.StartNS, EndNS: window.EndNS, Limit: maxFiles + 1,
+		Signal: signal, Service: service, TraceID: traceID, StartNS: window.StartNS, EndNS: window.EndNS, Limit: maxFiles + 1,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list registered Parquet files: %w", err)

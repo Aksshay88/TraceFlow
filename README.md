@@ -2,6 +2,8 @@
 
 TraceFlow is a self-hosted tool for investigating failures across distributed services. Give it a trace ID and it shows the request’s path, the operations that failed, the logs recorded for that trace, and the evidence behind an incident report.
 
+[Explore the public recorded demo](https://traceflow-recorded-demo.vercel.app/demo) to compare two demo releases, follow a failed checkout through its trace and logs, and inspect the saved investigation. The three read-only pages ship with a snapshot of the demo traffic and work independently of the live backend.
+
 The included order-processing demo illustrates why this matters. A customer sees HTTP 504 at the gateway. Open the trace and you can see that the order service called `Payment/Charge`, waited for its deadline, and propagated the error upstream. In a successful order, the HTTP request can finish before inventory and notification finish processing. Their Kafka spans still link back to the order that triggered them.
 
 ![A payment-timeout investigation with observations linked to evidence](docs/dashboard-investigation.png)

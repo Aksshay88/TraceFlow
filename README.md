@@ -167,6 +167,16 @@ Trace details use the latest stored PostgreSQL span revision. Analytics uses the
 | `make demo-worker-crash` | Inventory worker failure before offset commit, followed by recovery |
 | `make demo-delayed-processing` | Inventory consumer span after the injected 650 ms delay, linked to its producer |
 
+## Service health and dependencies
+
+The **Services** page shows each service's trace count, failed trace count, error rate, and p95 duration over the last hour. Select a service to inspect its latency percentiles and recent failed traces. Duration spans the first to last recorded span from that service within a trace.
+
+The **Dependencies** page shows cross-service parent and span-link relationships observed in the selected time window. Each row links to a source trace and span logs. Missing spans and sampling can leave relationships out. A span link's direction follows the recorded link, which may differ from request flow.
+
+![Service dependencies in the order demo, with span counts, errors, and links to trace evidence](docs/service-dependencies.png)
+
+The **Traces** page can filter by service, status, and minimum duration.
+
 ## Endpoints and source map
 
 | Local address | Use |

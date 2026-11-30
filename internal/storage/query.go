@@ -88,3 +88,14 @@ type EndpointSample struct {
 	TraceID  string  `json:"trace_id"`
 	SpanID   string  `json:"span_id"`
 }
+
+// Dependency is an observed cross-service span relationship in the time window.
+type Dependency struct {
+	Source   string `json:"source"`
+	Target   string `json:"target"`
+	Relation string `json:"relation"`
+	Count    int64  `json:"count"`
+	Errors   int64  `json:"errors"`
+	TraceID  string `json:"trace_id"`
+	SpanID   string `json:"span_id"`
+}

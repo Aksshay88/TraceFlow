@@ -955,6 +955,76 @@
           }
         ]
       }
+    },
+    "/api/v1/dependencies": {
+      "get": {
+        "operationId": "listDependencies",
+        "summary": "List observed cross-service relationships",
+        "description": "Returns parent and explicit span-link relationships using the linking or child span time. Defaults to the last 24 hours, with a maximum seven-day window. Each edge includes an example source span. Missing spans are excluded. Span links identify the linking and target services and do not guarantee request direction. Results exceeding 500 edges return a query limit error.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dependency"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2043,6 +2113,47 @@
           "requests",
           "errors",
           "p95_ms"
+        ]
+      },
+      "Dependency": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "link"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "span_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "relation",
+          "count",
+          "errors",
+          "trace_id",
+          "span_id"
         ]
       }
     }

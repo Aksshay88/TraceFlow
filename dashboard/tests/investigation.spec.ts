@@ -54,3 +54,13 @@ test("mobile overview opens a measured trace and preserves trace navigation", as
   await expect(nav.getByRole("link", {name:"Traces"})).toHaveAttribute("aria-current", "location");
   await expect(page.getByRole("heading", {name:"Span waterfall"})).toBeVisible();
 });
+
+test("trace search filters by minimum duration and clears the filter", async ({page}) => {
+  await page.goto(dashboard+"/");
+  await page.getByLabel("Minimum duration (ms)").fill("1000000000");
+  await page.getByRole("button",{name:"Search"}).click();
+  await expect(page).toHaveURL(/min_duration_ms=1000000000/);
+  await expect(page.getByText("No matching traces.")).toBeVisible();
+  await page.getByRole("link",{name:"Clear filters"}).click();
+  await expect(page.getByLabel("Minimum duration (ms)")).toHaveValue("");
+});

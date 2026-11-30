@@ -106,7 +106,7 @@ li:target, tr:target { background: #fff3c8; outline: 2px solid #a77921; outline-
 @media (max-width: 700px) {
   .sidebar { position: static; width: auto; padding: .8rem 1rem; }
   .brand { margin: 0 0 .75rem; }
-  nav { grid-template-columns: repeat(5,1fr); gap: .15rem; }
+  nav { grid-template-columns: repeat(3,1fr); gap: .15rem; }
   nav a { padding: .4rem .2rem; justify-content: center; gap: .3rem; font-size: .84rem; }
   nav svg { width: 15px; }
   main { width: 100%; margin: 0; padding: 1.4rem 1rem; }
@@ -134,3 +134,5 @@ summary { cursor: pointer; color: var(--accent); }
 .sample-links { margin-top:.4rem; }
 .regression { color:#933b25; }
 button:disabled { opacity:.6; cursor:default; }
+
+.dependency-relation { display:inline-flex; gap:.35rem; align-items:center; color:var(--accent); font-weight:600; white-space:nowrap; }

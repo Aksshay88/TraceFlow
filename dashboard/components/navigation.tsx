@@ -8,6 +8,7 @@ const sections: {name: string; icon: IconName; href: string}[] = [
   {name: "Overview", icon: "overview", href: "/overview"},
   {name: "Traces", icon: "traces", href: "/"},
   {name: "Services", icon: "services", href: "/services"},
+  {name: "Dependencies", icon: "services", href: "/dependencies"},
   {name: "Releases", icon: "activity", href: "/releases"},
   {name: "Incidents", icon: "incidents", href: "/incidents"}
 ];

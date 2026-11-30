@@ -1025,6 +1025,76 @@
           }
         ]
       }
+    },
+    "/api/v1/incidents/clusters": {
+      "get": {
+        "operationId": "listFailureClusters",
+        "summary": "List frequent failures across distinct traces",
+        "description": "Groups failed spans by service, operation and the first recorded error field available: non-OK RPC response code, exception event type, error.type, status message, or HTTP error status. Missing evidence is grouped as unspecified. Returns the top 100 groups by distinct trace count, breaking ties by the latest failure. First and last seen are span completion times in Unix nanoseconds. The newest failed span in each group supplies its representative trace and span. The window includes the start, excludes the end, defaults to the last 24 hours, and supports up to seven days.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FailureCluster"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2155,6 +2225,55 @@
           "trace_id",
           "span_id"
         ]
+      },
+      "FailureCluster": {
+        "type": "object",
+        "required": [
+          "service",
+          "operation",
+          "error_source",
+          "error_value",
+          "trace_id",
+          "span_id",
+          "trace_count",
+          "first_seen_ns",
+          "last_seen_ns"
+        ],
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "error_source": {
+            "type": "string"
+          },
+          "error_value": {
+            "type": "string"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "span_id": {
+            "type": "string"
+          },
+          "trace_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "first_seen_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "last_seen_ns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       }
     }
   }

@@ -171,6 +171,8 @@ Trace details use the latest stored PostgreSQL span revision. Analytics uses the
 
 ## Service health and dependencies
 
+Open [Failure groups on the Incidents page](http://localhost:3000/incidents#failure-groups) to see which failures recur. Each group counts distinct traces containing a failed span with the same service, operation, and recorded error. If one trace reports errors in several services, it can appear in several groups. First and last seen use span completion times in the selected window. **Open trace** highlights the latest matching span, and **Span logs** opens only the logs associated with that span. Groups are available as soon as failed spans are stored, even before anyone saves an investigation.
+
 The **Services** page shows each service's trace count, failed trace count, error rate, and p95 duration over the last hour. Select a service to inspect its latency percentiles and recent failed traces. Duration spans the first to last recorded span from that service within a trace.
 
 The **Dependencies** page shows cross-service parent and span-link relationships observed in the selected time window. Each row links to a source trace and span logs. Missing spans and sampling can leave relationships out. A span link's direction follows the recorded link, which may differ from request flow.

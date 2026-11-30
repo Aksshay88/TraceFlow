@@ -19,6 +19,7 @@ import (
 )
 
 type Store interface {
+	FailureClusters(context.Context, int64, int64) ([]storage.FailureCluster, error)
 	Dependencies(context.Context, int64, int64) ([]storage.Dependency, error)
 	ReleaseVersions(context.Context, int64, int64) ([]storage.ServiceVersion, error)
 	ReleaseEndpoints(context.Context, string, string, string, int64, int64) ([]storage.EndpointSample, error)
@@ -81,6 +82,7 @@ func New(store Store, logs LogStore, origins []string, logger *slog.Logger, prov
 		}
 		return s.store.Overview(r.Context(), time.Now().Add(-time.Hour).UnixNano())
 	}))
+	mux.HandleFunc("/api/v1/incidents/clusters", s.route(queryTimeout, s.failureClusters))
 	mux.HandleFunc("/api/v1/incidents/recent", s.route(queryTimeout, s.recentIncidents))
 	mux.HandleFunc("/api/v1/incidents/{incident_id}", s.route(queryTimeout, s.getIncident))
 	mux.HandleFunc("/api/v1/dependencies", s.route(queryTimeout, s.dependencies))

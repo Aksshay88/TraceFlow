@@ -28,15 +28,16 @@ type Recording = {
   };
 };
 
+export type RecordedTrace = Recording["trace"];
 export const recording: Recording = data;
 export const ms = (value: number) => `${value.toFixed(2)} ms`;
 export const rate = (release: Release) => 100 * release.errors / release.requests;
 
-export function RecordingDate() {
+export function RecordingDate({ recordedAt = recording.recorded_at }: { recordedAt?: string }) {
   const date = new Intl.DateTimeFormat("en-GB", {
     day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC"
-  }).format(new Date(recording.recorded_at));
-  return <p className="recording-date"><span>Read-only demo</span><time dateTime={recording.recorded_at}>{date} UTC</time></p>;
+  }).format(new Date(recordedAt));
+  return <p className="recording-date"><span>Read-only demo</span><time dateTime={recordedAt}>{date} UTC</time></p>;
 }
 
 export function ContinueLink({ href, children }: { href: string; children: string }) {

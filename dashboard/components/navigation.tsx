@@ -21,7 +21,7 @@ export function Navigation() {
   return <aside className="sidebar">
     <Link className="brand" href={recorded ? "/demo" : "/overview"}><span className="brand-mark"><Icon name="activity" /></span>TraceFlow</Link>
     <nav aria-label={recorded ? "Recorded demo" : "Main"}>{links.map(({name, icon, href}) => {
-      const detail = !recorded && (href === "/" ? path.startsWith("/traces/") : path.startsWith(href + "/"));
+      const detail = href === "/" ? path.startsWith("/traces/") : href !== "/demo" && path.startsWith(href + "/");
       return <Link key={name} href={href} aria-current={path === href ? "page" : detail ? "location" : undefined}><Icon name={icon}/>{name}</Link>;
     })}</nav>
   </aside>;

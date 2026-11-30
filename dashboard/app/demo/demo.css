@@ -29,3 +29,7 @@
   .demo-bar-row b { grid-row:1; grid-column:2; }
   .recording .table-scroll { max-width:100%; }
 }
+.recording .example-logs { padding: .75rem; overflow-wrap: anywhere; }
+.recording .example-logs:target { background: #fff3c8; outline: 2px solid #a77921; outline-offset: -2px; }
+.recording .example-logs h3 { margin: 0; }
+.recording tbody th small { display: block; color: var(--muted); font-weight: 400; }

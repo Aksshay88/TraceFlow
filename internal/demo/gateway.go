@@ -64,6 +64,8 @@ func Gateway(orderURL string, logger *slog.Logger) http.Handler {
 		result.TraceID = traceID
 		if response.StatusCode >= 500 {
 			markFailure(ctx, logger, "order request failed")
+		} else {
+			logger.InfoContext(ctx, "order service responded", "http.status_code", response.StatusCode)
 		}
 		writeReceipt(w, response.StatusCode, result)
 	})

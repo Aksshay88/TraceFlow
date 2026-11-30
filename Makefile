@@ -41,7 +41,7 @@ test-integration:
 	TRACEFLOW_INTEGRATION_DIAGNOSTICS="$(TRACEFLOW_INTEGRATION_DIAGNOSTICS)" \
 	TRACEFLOW_INTEGRATION_POSTGRES="$(TRACEFLOW_INTEGRATION_POSTGRES)" \
 	TRACEFLOW_INTEGRATION_QUERY_API="$(TRACEFLOW_INTEGRATION_QUERY_API)" \
-	$(GO) test -count=1 -timeout=180s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration|TestParquetIntegration|TestQueryAPIIntegration)$$' ./tests/integration
+	$(GO) test -count=1 -timeout=180s -v -run '^(TestOTLPIngestion|TestTraceGraphIntegration|TestParquetIntegration|TestQueryAPIIntegration|TestReleaseComparisonIntegration|TestDependencyIntegration)$$' ./tests/integration
 
 test-recovery:
 	@TRACEFLOW_INTEGRATION_BROKER="$(TRACEFLOW_INTEGRATION_BROKER)" \
@@ -82,3 +82,8 @@ down:
 
 smoke: compose-check up
 	$(COMPOSE) ps
+
+.PHONY: demo-releases
+demo-releases:
+	$(COMPOSE) build demo-gateway
+	sh demo/load-generator/releases.sh

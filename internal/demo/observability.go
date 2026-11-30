@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -35,7 +36,11 @@ func NewInstrumentation(ctx context.Context, service, endpoint string) (*Instrum
 		_ = traces.Shutdown(ctx)
 		return nil, err
 	}
-	res := resource.NewSchemaless(attribute.String("service.name", service))
+	attrs := []attribute.KeyValue{attribute.String("service.name", service)}
+	if version := os.Getenv("DEMO_SERVICE_VERSION"); version != "" {
+		attrs = append(attrs, attribute.String("service.version", version))
+	}
+	res := resource.NewSchemaless(attrs...)
 	traceProvider := sdktrace.NewTracerProvider(sdktrace.WithResource(res),
 		sdktrace.WithSampler(sdktrace.AlwaysSample()),
 		sdktrace.WithBatcher(traces, sdktrace.WithBatchTimeout(200*time.Millisecond)))

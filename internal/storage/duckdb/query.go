@@ -101,28 +101,28 @@ func (e *Engine) LatencyByService(ctx context.Context, window Window) ([]Service
 }
 
 func (e *Engine) TraceLogs(ctx context.Context, traceID string, window Window, limit int) ([]parquet.Row, error) {
-	return e.TraceLogsPage(ctx, traceID, window, nil, limit)
+	return e.TraceLogsPage(ctx, traceID, "", window, nil, limit)
 }
 
-func (e *Engine) TraceLogsPage(ctx context.Context, traceID string, window Window, after *storage.LogCursor, limit int) ([]parquet.Row, error) {
+func (e *Engine) TraceLogsPage(ctx context.Context, traceID, spanID string, window Window, after *storage.LogCursor, limit int) ([]parquet.Row, error) {
 	if !telemetry.ValidTraceID(traceID) {
 		return nil, errors.New("invalid trace ID")
 	}
-	return e.events(ctx, window, telemetry.SignalLog, "", traceID, after, limit)
+	return e.events(ctx, window, telemetry.SignalLog, "", traceID, spanID, after, limit)
 }
 
 func (e *Engine) IncidentWindow(ctx context.Context, window Window, limit int) ([]parquet.Row, error) {
-	return e.events(ctx, window, "", "", "", nil, limit)
+	return e.events(ctx, window, "", "", "", "", nil, limit)
 }
 
 func (e *Engine) ServiceTimeline(ctx context.Context, service string, window Window, limit int) ([]parquet.Row, error) {
 	if strings.TrimSpace(service) == "" {
 		return nil, errors.New("service name is required")
 	}
-	return e.events(ctx, window, "", service, "", nil, limit)
+	return e.events(ctx, window, "", service, "", "", nil, limit)
 }
 
-func (e *Engine) events(ctx context.Context, window Window, signal, service, traceID string, after *storage.LogCursor, limit int) ([]parquet.Row, error) {
+func (e *Engine) events(ctx context.Context, window Window, signal, service, traceID, spanID string, after *storage.LogCursor, limit int) ([]parquet.Row, error) {
 	if limit < 1 || limit > maxRows {
 		return nil, fmt.Errorf("row limit must be between 1 and %d", maxRows)
 	}
@@ -138,9 +138,10 @@ func (e *Engine) events(ctx context.Context, window Window, signal, service, tra
 		  AND (? = '' OR signal_type = ?)
 		  AND (? = '' OR service_name = ?)
 		  AND (? = '' OR trace_id = ?)
+		  AND (? = '' OR span_id = ?)
 		  AND (time_ns > ? OR (time_ns = ? AND event_id > ?))
 		ORDER BY time_ns, event_id LIMIT ?
-	`, []any{signal, signal, service, service, traceID, traceID, afterTime, afterTime, afterID, limit}, func(rows *sql.Rows, row *parquet.Row) error {
+	`, []any{signal, signal, service, service, traceID, traceID, spanID, spanID, afterTime, afterTime, afterID, limit}, func(rows *sql.Rows, row *parquet.Row) error {
 		return rows.Scan(&row.EventID, &row.SignalType, &row.ServiceName, &row.TraceID, &row.SpanID, &row.TimeNS,
 			&row.DurationNS, &row.Status, &row.Operation, &row.SeverityNumber, &row.SeverityText, &row.EnvelopeJSON)
 	})

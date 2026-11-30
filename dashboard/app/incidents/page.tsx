@@ -9,6 +9,6 @@ export default async function Incidents() {
   return <><h1>Recent incidents</h1>
     {list instanceof Error ? <p role="alert">{list.message}</p> :
       list.items.length === 0 ? <p>No investigations yet. Open a trace and select Investigate trace.</p> :
-      <ul>{list.items.map(item => <li key={item.id}><Link href={"/incidents/"+item.id}>{item.summary}</Link><p><code>{item.trace_id}</code></p></li>)}</ul>}
+      <ul className="records directory">{list.items.map(item => <li key={item.id}><Link href={"/incidents/"+item.id}><span>{item.summary}<small>Trace <code>{item.trace_id}</code></small></span></Link></li>)}</ul>}
   </>;
 }

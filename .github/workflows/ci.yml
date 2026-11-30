@@ -33,6 +33,8 @@ jobs:
         run: make test-integration
       - name: Verify instrumented demo success and failure scenarios
         run: make test-demo
+      - name: Generate two measured demo releases
+        run: make demo-releases
       - name: Verify investigation in Chromium
         working-directory: dashboard
         run: |

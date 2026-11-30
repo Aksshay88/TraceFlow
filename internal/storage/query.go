@@ -99,3 +99,15 @@ type Dependency struct {
 	TraceID  string `json:"trace_id"`
 	SpanID   string `json:"span_id"`
 }
+
+type FailureCluster struct {
+	Service     string `json:"service"`
+	Operation   string `json:"operation"`
+	ErrorSource string `json:"error_source"`
+	ErrorValue  string `json:"error_value"`
+	TraceCount  int64  `json:"trace_count"`
+	FirstSeenNS int64  `json:"first_seen_ns"`
+	LastSeenNS  int64  `json:"last_seen_ns"`
+	TraceID     string `json:"trace_id"`
+	SpanID      string `json:"span_id"`
+}

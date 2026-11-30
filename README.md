@@ -2,6 +2,8 @@
 
 TraceFlow is a self-hosted tool for investigating failures across distributed services. Give it a trace ID and it shows the request’s path, the operations that failed, the logs recorded for that trace, and the evidence behind an incident report.
 
+[Explore the public recorded demo](https://traceflow-recorded-demo.vercel.app/demo) to compare two demo releases, follow a failed checkout through its trace and logs, and inspect the saved investigation. [Recorded failure groups](https://traceflow-recorded-demo.vercel.app/demo/failures) show how many distinct traces shared each payment error in a separate run. Open a group's example to see its matching span and logs. All demo pages use captured data and work independently of the live backend.
+
 The included order-processing demo illustrates why this matters. A customer sees HTTP 504 at the gateway. Open the trace and you can see that the order service called `Payment/Charge`, waited for its deadline, and propagated the error upstream. In a successful order, the HTTP request can finish before inventory and notification finish processing. Their Kafka spans still link back to the order that triggered them.
 
 ![A payment-timeout investigation with observations linked to evidence](docs/dashboard-investigation.png)
@@ -168,6 +170,8 @@ Trace details use the latest stored PostgreSQL span revision. Analytics uses the
 | `make demo-delayed-processing` | Inventory consumer span after the injected 650 ms delay, linked to its producer |
 
 ## Service health and dependencies
+
+Open [Failure groups on the Incidents page](http://localhost:3000/incidents#failure-groups) to see which failures recur. Each group counts distinct traces containing a failed span with the same service, operation, and recorded error. If one trace reports errors in several services, it can appear in several groups. First and last seen use span completion times in the selected window. **Open trace** highlights the latest matching span, and **Span logs** opens only the logs associated with that span. Groups are available as soon as failed spans are stored, even before anyone saves an investigation.
 
 The **Services** page shows each service's trace count, failed trace count, error rate, and p95 duration over the last hour. Select a service to inspect its latency percentiles and recent failed traces. Duration spans the first to last recorded span from that service within a trace.
 

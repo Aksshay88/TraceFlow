@@ -1,0 +1,202 @@
+{
+  "recorded_at": "2026-11-30T17:12:46.014169000Z",
+  "window_start": "2026-11-30T17:11:44.331728505Z",
+  "window_end": "2026-11-30T17:11:45.395476920Z",
+  "trace_count": 3,
+  "groups": [
+    {
+      "service": "demo-payment",
+      "operation": "traceflow.demo.v1.Payment/Charge",
+      "error_source": "rpc.response.status_code",
+      "error_value": "CANCELLED",
+      "trace_count": 2,
+      "first_seen": "2026-11-30T17:11:44.833388908Z",
+      "last_seen": "2026-11-30T17:11:45.353137592Z",
+      "trace_id": "d58e5e035adc1fe5a2642f2c17ad5beb",
+      "span_id": "909777c02feae089"
+    },
+    {
+      "service": "demo-payment",
+      "operation": "traceflow.demo.v1.Payment/Charge",
+      "error_source": "rpc.response.status_code",
+      "error_value": "UNAVAILABLE",
+      "trace_count": 1,
+      "first_seen": "2026-11-30T17:11:45.394682328Z",
+      "last_seen": "2026-11-30T17:11:45.394682328Z",
+      "trace_id": "24fa927b7923e41d70fcee0384d6e3b3",
+      "span_id": "d83ae96813cb4d17"
+    }
+  ],
+  "traces": [
+    {
+      "trace_id": "d58e5e035adc1fe5a2642f2c17ad5beb",
+      "root_operation": "POST /orders",
+      "duration_ms": 502.548185,
+      "status": "ERROR",
+      "spans": [
+        {
+          "span_id": "4137bf836fdaaf3b",
+          "parent_span_id": null,
+          "service": "demo-gateway",
+          "operation": "POST /orders",
+          "status": "ERROR",
+          "offset_ms": 0.0,
+          "duration_ms": 502.548185
+        },
+        {
+          "span_id": "3a3d8302b4b686bb",
+          "parent_span_id": "4137bf836fdaaf3b",
+          "service": "demo-gateway",
+          "operation": "HTTP POST",
+          "status": "ERROR",
+          "offset_ms": 0.148835,
+          "duration_ms": 502.323642
+        },
+        {
+          "span_id": "7e3339c93e4f8f68",
+          "parent_span_id": "3a3d8302b4b686bb",
+          "service": "demo-order",
+          "operation": "POST /orders",
+          "status": "ERROR",
+          "offset_ms": 0.34867,
+          "duration_ms": 501.779511
+        },
+        {
+          "span_id": "d9561bf86f0a9ee8",
+          "parent_span_id": "7e3339c93e4f8f68",
+          "service": "demo-order",
+          "operation": "insert demo order",
+          "status": "UNSET",
+          "offset_ms": 0.443587,
+          "duration_ms": 0.870675
+        },
+        {
+          "span_id": "7b3432e97dc63843",
+          "parent_span_id": "7e3339c93e4f8f68",
+          "service": "demo-order",
+          "operation": "traceflow.demo.v1.Payment/Charge",
+          "status": "ERROR",
+          "offset_ms": 1.337471,
+          "duration_ms": 500.717459
+        },
+        {
+          "span_id": "909777c02feae089",
+          "parent_span_id": "7b3432e97dc63843",
+          "service": "demo-payment",
+          "operation": "traceflow.demo.v1.Payment/Charge",
+          "status": "ERROR",
+          "offset_ms": 1.858434,
+          "duration_ms": 500.196621
+        }
+      ],
+      "logs": [
+        {
+          "event_id": "log:b9634b4e8d7448947ac83a7b6c27eb0266c82960c04e01940c0f391e1927e505",
+          "span_id": "909777c02feae089",
+          "service": "demo-payment",
+          "body": "payment deadline exceeded",
+          "offset_ms": 501.979471
+        },
+        {
+          "event_id": "log:1ace439c9e89c747b1505a0e493c455b9852a4a80e728432296fc58889e6fa6e",
+          "span_id": "7e3339c93e4f8f68",
+          "service": "demo-order",
+          "body": "payment deadline exceeded",
+          "offset_ms": 502.07293
+        },
+        {
+          "event_id": "log:cd52ce66b98d4b8970035b41fb2d0dd56c59efc7c6a9a9382fdaefb24b7be1ce",
+          "span_id": "4137bf836fdaaf3b",
+          "service": "demo-gateway",
+          "body": "order request failed",
+          "offset_ms": 502.509101
+        }
+      ]
+    },
+    {
+      "trace_id": "24fa927b7923e41d70fcee0384d6e3b3",
+      "root_operation": "POST /orders",
+      "duration_ms": 2.745819,
+      "status": "ERROR",
+      "spans": [
+        {
+          "span_id": "191ca7a7dfd3f2be",
+          "parent_span_id": null,
+          "service": "demo-gateway",
+          "operation": "POST /orders",
+          "status": "ERROR",
+          "offset_ms": 0.0,
+          "duration_ms": 2.745819
+        },
+        {
+          "span_id": "965b0866bd203f90",
+          "parent_span_id": "191ca7a7dfd3f2be",
+          "service": "demo-gateway",
+          "operation": "HTTP POST",
+          "status": "ERROR",
+          "offset_ms": 0.087959,
+          "duration_ms": 2.636693
+        },
+        {
+          "span_id": "95a43ade8b058e1d",
+          "parent_span_id": "965b0866bd203f90",
+          "service": "demo-order",
+          "operation": "POST /orders",
+          "status": "ERROR",
+          "offset_ms": 0.256211,
+          "duration_ms": 1.855726
+        },
+        {
+          "span_id": "24f0817c2cb85f02",
+          "parent_span_id": "95a43ade8b058e1d",
+          "service": "demo-order",
+          "operation": "insert demo order",
+          "status": "UNSET",
+          "offset_ms": 0.305587,
+          "duration_ms": 0.780216
+        },
+        {
+          "span_id": "f3024ac6c6a8aa40",
+          "parent_span_id": "95a43ade8b058e1d",
+          "service": "demo-order",
+          "operation": "traceflow.demo.v1.Payment/Charge",
+          "status": "ERROR",
+          "offset_ms": 1.169637,
+          "duration_ms": 0.897592
+        },
+        {
+          "span_id": "d83ae96813cb4d17",
+          "parent_span_id": "f3024ac6c6a8aa40",
+          "service": "demo-payment",
+          "operation": "traceflow.demo.v1.Payment/Charge",
+          "status": "ERROR",
+          "offset_ms": 1.809184,
+          "duration_ms": 0.142044
+        }
+      ],
+      "logs": [
+        {
+          "event_id": "log:dcbc67fb45b0513b63e8abaa07046d76a061b009b0bb8aac795ee32cda796d29",
+          "span_id": "d83ae96813cb4d17",
+          "service": "demo-payment",
+          "body": "payment service unavailable",
+          "offset_ms": 1.88056
+        },
+        {
+          "event_id": "log:1f094c6554599909d30b494d380532950d3a139bb3f82357c768f60208070b1b",
+          "span_id": "95a43ade8b058e1d",
+          "service": "demo-order",
+          "body": "payment service unavailable",
+          "offset_ms": 2.078229
+        },
+        {
+          "event_id": "log:d5e5caf4d30f1ce0e008ced2b75c46bf9b41e4f1e1e08505e23b6b16107608c8",
+          "span_id": "191ca7a7dfd3f2be",
+          "service": "demo-gateway",
+          "body": "order request failed",
+          "offset_ms": 2.735735
+        }
+      ]
+    }
+  ]
+}

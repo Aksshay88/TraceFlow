@@ -46,6 +46,9 @@ func TestValidationAndStructuredErrors(t *testing.T) {
 		{"/api/v1/traces/" + exampleID, 404, "not_found"},
 		{"/api/v1/traces/" + exampleID + "/logs", 404, "not_found"},
 		{"/api/v1/services/payments/summary", 404, "not_found"},
+		{"/api/v1/releases/compare?service=s&baseline=v1&candidate=v1", 400, "invalid_request"},
+		{"/api/v1/releases/compare?service=s&baseline=v1", 400, "invalid_request"},
+		{"/api/v1/releases?start_time=2020-01-01T00:00:00Z&end_time=2021-01-01T00:00:00Z", 400, "invalid_request"},
 		{"/does-not-exist", 404, "not_found"},
 	}
 	for _, tt := range tests {
@@ -204,7 +207,8 @@ func TestServedOpenAPIIncludesEveryRoute(t *testing.T) {
 	}
 	paths := []string{"/healthz", "/readyz", "/openapi.json", "/api/v1/traces", "/api/v1/traces/{trace_id}",
 		"/api/v1/traces/{trace_id}/logs", "/api/v1/services", "/api/v1/services/{service}/summary"}
-	paths = append(paths, "/api/v1/overview", "/api/v1/incidents/{incident_id}", "/api/v1/incidents/recent")
+	paths = append(paths, "/api/v1/overview", "/api/v1/incidents/{incident_id}", "/api/v1/incidents/recent",
+		"/api/v1/releases", "/api/v1/releases/compare")
 	if len(doc.Paths["/api/v1/incidents"]["post"]) == 0 {
 		t.Error("missing POST /api/v1/incidents")
 	}
@@ -270,7 +274,7 @@ func (backend) Investigation(context.Context, string) ([]byte, []byte, error) {
 
 func (b backend) Ping(context.Context) error { return b.duckErr }
 
-func (backend) TraceLogsPage(context.Context, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error) {
+func (backend) TraceLogsPage(context.Context, string, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error) {
 	return nil, nil
 }
 
@@ -325,4 +329,11 @@ func (backend) RecentIncidents(context.Context, int) ([]storage.IncidentSummary,
 
 func (backend) Overview(context.Context, int64) (storage.Overview, error) {
 	return storage.Overview{}, nil
+}
+
+func (backend) ReleaseVersions(context.Context, int64, int64) ([]storage.ServiceVersion, error) {
+	return []storage.ServiceVersion{}, nil
+}
+func (backend) ReleaseEndpoints(context.Context, string, string, string, int64, int64) ([]storage.EndpointSample, error) {
+	return []storage.EndpointSample{}, nil
 }

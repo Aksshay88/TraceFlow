@@ -6,6 +6,7 @@ x-demo-service: &demo-service
   stop_grace_period: 12s
   environment: &demo-telemetry
     DEMO_OTLP_ENDPOINT: otel-collector:4317
+    DEMO_SERVICE_VERSION: ${DEMO_SERVICE_VERSION:-}
 
 x-demo-database: &demo-database
   <<: *demo-telemetry

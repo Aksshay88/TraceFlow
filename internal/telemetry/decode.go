@@ -97,6 +97,9 @@ func ValidTraceID(value string) bool {
 	return validHexID(value, 16)
 }
 
+// ValidSpanID reports whether value is a lowercase nonzero 8-byte hex ID.
+func ValidSpanID(value string) bool { return validHexID(value, 8) }
+
 func validHexID(value string, size int) bool {
 	if len(value) != 2*size {
 		return false

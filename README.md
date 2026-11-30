@@ -25,6 +25,22 @@ The demo prints an order ID and trace ID. A failed receipt with `payment deadlin
 
 The default investigator works locally without a model or API key. Run `make down` to stop the stack and keep its data volumes.
 
+## Compare two releases
+
+With the stack running, run `make demo-releases`. This starts two temporary gateway instances of the same demo build, tagged `demo-v1` and `demo-v2`. The first handles three successful orders. The second handles two successes and one injected payment timeout. Both export their measured spans and logs before shutting down.
+
+Open [the demo release comparison](http://localhost:3000/releases?service=demo-gateway&baseline=demo-v1&candidate=demo-v2). For each endpoint, compare request counts, p95 latency, error counts, and the change in error rate. **Trace** opens a representative request at its server span. **Span logs** opens archived logs for that exact span. **Compare traces** opens both requests side by side. **Link to this time window** preserves the observation interval.
+
+For your own releases, instrument inbound requests with OpenTelemetry server spans and set the resource attributes `service.name` and `service.version`. Use a stable HTTP route template and method. If a route is absent, TraceFlow groups by span operation name. Requests are counted by span start time in the selected window. Client spans and unversioned spans are excluded. An endpoint observed in only one release shows **No samples** for the other. Error rates use recorded span status `ERROR`. Percentiles and rates describe the captured requests, so compare the sample counts when interpreting a change.
+
+## Compare a successful run with a failure
+
+Open [Compare traces](http://localhost:3000/compare). Pick a recent pair from the same workload, or enter the trace IDs printed by two demo commands. For example, use `make demo-success` as the baseline and `make demo-payment-timeout` as the comparison. You can also start from **Compare this trace** in a waterfall.
+
+**First observed change** identifies the earliest recorded addition, status change, or significant duration difference in the comparison run. An added operation is visible at its start. A matched operation's final status and duration are known at completion. Duration differences must reach both 10 ms and 25% of baseline duration to be flagged. Missing operations appear separately because their absence has no timestamp. Repeated calls under the same parent pair in start order, so overlapping retries and clock skew can make the order ambiguous.
+
+Select **Inspect first change logs** or **Inspect** beside any operation to compare its archived logs. Each column queries its own trace and span ID. The comparison URL can be reopened by someone with access to the same instance.
+
 ## System architecture
 
 The diagram shows the demo workload, the telemetry pipeline, and the read paths used by the dashboard. The order topic and telemetry topics share one Kafka broker. The PostgreSQL tables shown in different parts of the diagram share one database.
@@ -178,7 +194,7 @@ make test-integration  # Live ingestion, queries, correlation and Parquet analyt
 make test-demo         # All seven scenarios and incident persistence
 ```
 
-For browser verification, run `npm ci`, `npx playwright install chromium`, then `npm run test:e2e` in `dashboard/` with the stack running. The browser test creates a payment failure, opens its waterfall, investigates it, and follows a citation using the keyboard. Run outage and recovery tests on a disposable stack. See the [recovery guide](docs/reliability.md).
+For browser verification, populate both demo versions with `make demo-releases` from the project root. Then run `npm ci`, `npx playwright install chromium`, then `npm run test:e2e` in `dashboard/` with the stack running. The browser test creates a payment failure, opens its waterfall, investigates it, and follows a citation using the keyboard. Run outage and recovery tests on a disposable stack. See the [recovery guide](docs/reliability.md).
 
 Four one-minute local workloads completed **1,013 order-to-investigation workflows** with one or four concurrent clients. These timings include waiting for telemetry and archived logs. The deployment uses one Kafka broker, one PostgreSQL instance, and one filesystem per Parquet writer. Host power loss, multi-node failover, and peak ingestion capacity remain unverified. The local API has no user authentication and publishes its host ports on loopback.
 

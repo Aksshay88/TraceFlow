@@ -19,6 +19,8 @@ import (
 )
 
 type Store interface {
+	ReleaseVersions(context.Context, int64, int64) ([]storage.ServiceVersion, error)
+	ReleaseEndpoints(context.Context, string, string, string, int64, int64) ([]storage.EndpointSample, error)
 	SearchTraces(context.Context, storage.TraceFilter) ([]storage.TraceSummary, error)
 	TraceSummary(context.Context, string) (storage.TraceSummary, error)
 	TraceDetails(context.Context, string) (storage.TraceSummary, []telemetry.Envelope, error)
@@ -32,7 +34,7 @@ type Store interface {
 }
 
 type LogStore interface {
-	TraceLogsPage(context.Context, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error)
+	TraceLogsPage(context.Context, string, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error)
 	Ping(context.Context) error
 }
 
@@ -80,6 +82,8 @@ func New(store Store, logs LogStore, origins []string, logger *slog.Logger, prov
 	}))
 	mux.HandleFunc("/api/v1/incidents/recent", s.route(queryTimeout, s.recentIncidents))
 	mux.HandleFunc("/api/v1/incidents/{incident_id}", s.route(queryTimeout, s.getIncident))
+	mux.HandleFunc("/api/v1/releases", s.route(queryTimeout, s.releaseVersions))
+	mux.HandleFunc("/api/v1/releases/compare", s.route(queryTimeout, s.releaseComparison))
 	mux.HandleFunc("/api/v1/services", s.route(queryTimeout, s.listServices))
 	mux.HandleFunc("/api/v1/services/{service}/summary", s.route(queryTimeout, s.serviceSummary))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {

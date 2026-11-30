@@ -60,7 +60,7 @@ type TraceReader interface {
 }
 
 type LogReader interface {
-	TraceLogsPage(context.Context, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error)
+	TraceLogsPage(context.Context, string, string, duckdb.Window, *storage.LogCursor, int) ([]parquet.Row, error)
 }
 
 // CollectTrace loads persisted trace data and archived logs before constructing
@@ -77,7 +77,7 @@ func CollectTrace(ctx context.Context, traces TraceReader, logs LogReader, trace
 	}
 	const padding = int64(5 * 60 * 1e9)
 	window := duckdb.Window{StartNS: max(0, summary.StartNS-padding), EndNS: summary.EndNS + min(padding, math.MaxInt64-summary.EndNS)}
-	rows, err := logs.TraceLogsPage(ctx, traceID, window, nil, MaxEvidenceItems+1)
+	rows, err := logs.TraceLogsPage(ctx, traceID, "", window, nil, MaxEvidenceItems+1)
 	if err != nil {
 		return Bundle{}, err
 	}

@@ -73,3 +73,18 @@ type Overview struct {
 	RecentTraces  int64 `json:"recent_traces"`
 	RecentErrors  int64 `json:"recent_errors"`
 }
+
+type ServiceVersion struct {
+	Service string `json:"service"`
+	Version string `json:"version"`
+}
+
+type EndpointSample struct {
+	Version  string  `json:"version"`
+	Endpoint string  `json:"endpoint"`
+	Requests int64   `json:"requests"`
+	Errors   int64   `json:"errors"`
+	P95MS    float64 `json:"p95_ms"`
+	TraceID  string  `json:"trace_id"`
+	SpanID   string  `json:"span_id"`
+}

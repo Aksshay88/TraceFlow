@@ -171,6 +171,12 @@ func TestQueryAPIIntegration(t *testing.T) {
 		t.Fatalf("persisted trace and logs produced no usable evidence bundle: %+v err=%v", bundle, err)
 	}
 	var emptyLogs apiPage[apiLog]
+	if err := api.get(logPath+"&span_id="+hex.EncodeToString(failed.SpanId), &firstLogs); err != nil || len(firstLogs.Items) != 1 || firstLogs.Next == "" {
+		t.Fatalf("filtered span logs = %+v, err=%v", firstLogs, err)
+	}
+	if err := api.get(logPath+"&span_id="+hex.EncodeToString(accepted.SpanId), &emptyLogs); err != nil || len(emptyLogs.Items) != 0 {
+		t.Fatalf("unrelated span returned logs: %+v, err=%v", emptyLogs, err)
+	}
 	endLog := time.Unix(0, int64(logStamp)).UTC().Format(time.RFC3339Nano)
 	if err := api.get(logPath+"&end_time="+url.QueryEscape(endLog), &emptyLogs); err != nil || len(emptyLogs.Items) != 0 {
 		t.Fatalf("end_time did not exclude equal log timestamps: %+v, err=%v", emptyLogs, err)
@@ -249,4 +255,78 @@ func (c queryClient) get(path string, result any) error {
 		return fmt.Errorf("%s returned %d: %s", path, res.StatusCode, body)
 	}
 	return json.NewDecoder(res.Body).Decode(result)
+}
+
+func TestReleaseComparisonIntegration(t *testing.T) {
+	base := os.Getenv("TRACEFLOW_INTEGRATION_QUERY_API")
+	if base == "" || os.Getenv("TRACEFLOW_INTEGRATION_OTLP") == "" {
+		t.Skip("run make test-integration")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	api := queryClient{ctx: ctx, base: base}
+	exporter := traceservice.NewTraceServiceClient(connect(t))
+	service := "release-test-" + rand.Text()
+	start := time.Now().UTC().Add(-time.Minute)
+	type point struct {
+		version, route string
+		ms             int
+		failed, client bool
+	}
+	fixtures := []point{
+		{"a", "/items/{id}", 10, false, false}, {"a", "/items/{id}", 20, false, false},
+		{"b", "/items/{id}", 50, false, false}, {"b", "/items/{id}", 30, true, false},
+		{"b", "/items/{id}", 500, true, true}, {"", "/items/{id}", 500, true, false},
+		{"a", "/old", 2, false, false}, {"b", "/new", 3, false, false},
+	}
+	var ids []string
+	for i, fixture := range fixtures {
+		id := make([]byte, 16)
+		rand.Read(id)
+		ids = append(ids, hex.EncodeToString(id))
+		s := span(id, 1)
+		s.Name = fmt.Sprintf("GET /instance/%d", i)
+		s.Kind = trace.Span_SPAN_KIND_SERVER
+		if fixture.client {
+			s.Kind = trace.Span_SPAN_KIND_CLIENT
+		}
+		s.StartTimeUnixNano = uint64(start.UnixNano())
+		s.EndTimeUnixNano = s.StartTimeUnixNano + uint64(time.Millisecond)*uint64(fixture.ms)
+		s.Attributes = []*common.KeyValue{{Key: "http.route", Value: textValue(fixture.route)}, {Key: "http.request.method", Value: textValue("GET")}}
+		if fixture.failed {
+			s.Status = &trace.Status{Code: trace.Status_STATUS_CODE_ERROR}
+		}
+		res := queryResource(service)
+		if fixture.version != "" {
+			res.Attributes = append(res.Attributes, &common.KeyValue{Key: "service.version", Value: textValue(fixture.version)})
+		}
+		if _, err := exporter.Export(ctx, traceRequest(res, s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	params := url.Values{"service": {service}, "baseline": {"a"}, "candidate": {"b"}, "start_time": {start.Format(time.RFC3339Nano)}, "end_time": {start.Add(time.Second).Format(time.RFC3339Nano)}}
+	read := func() ([]storage.EndpointSample, error) {
+		var rows []storage.EndpointSample
+		err := api.get("/api/v1/releases/compare?"+params.Encode(), &rows)
+		return rows, err
+	}
+	waitFor(t, ctx, func() error {
+		rows, err := read()
+		if err != nil {
+			return err
+		}
+		if len(rows) != 4 {
+			return fmt.Errorf("expected four version/endpoint groups, got %v", rows)
+		}
+		left, right := rows[0], rows[1]
+		if left.Endpoint != "GET /items/{id}" || left.Version != "a" || left.Requests != 2 || left.Errors != 0 || left.P95MS != 19.5 || left.TraceID != ids[1] ||
+			right.Version != "b" || right.Requests != 2 || right.Errors != 1 || right.P95MS != 49 || right.TraceID != ids[3] || rows[2].Endpoint != "GET /new" || rows[3].Endpoint != "GET /old" {
+			return fmt.Errorf("unexpected aggregates: %+v", rows)
+		}
+		return nil
+	})
+	params.Set("start_time", start.Add(time.Nanosecond).Format(time.RFC3339Nano))
+	if rows, err := read(); err != nil || len(rows) != 0 {
+		t.Fatalf("out-of-window samples: %+v %v", rows, err)
+	}
 }

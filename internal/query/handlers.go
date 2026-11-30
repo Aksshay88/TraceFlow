@@ -182,7 +182,7 @@ type traceLog struct {
 }
 
 func (s *server) traceLogs(r *http.Request) (any, error) {
-	values, err := params(r, "start_time", "end_time", "limit", "cursor")
+	values, err := params(r, "start_time", "end_time", "limit", "cursor", "span_id")
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +197,10 @@ func (s *server) traceLogs(r *http.Request) (any, error) {
 	start, end, err := timeBounds(values)
 	if err != nil {
 		return nil, err
+	}
+	spanID := values.Get("span_id")
+	if values.Has("span_id") && !telemetry.ValidSpanID(spanID) {
+		return nil, invalid("invalid span ID")
 	}
 	var after *storage.LogCursor
 	if cursor := values.Get("cursor"); cursor != "" {
@@ -224,7 +228,7 @@ func (s *server) traceLogs(r *http.Request) (any, error) {
 	if window.StartNS >= window.EndNS {
 		return nil, invalid("start_time must precede end_time")
 	}
-	rows, err := s.logs.TraceLogsPage(r.Context(), traceID, window, after, limit+1)
+	rows, err := s.logs.TraceLogsPage(r.Context(), traceID, spanID, window, after, limit+1)
 	if err != nil {
 		return nil, err
 	}

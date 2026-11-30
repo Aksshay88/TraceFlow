@@ -32,3 +32,18 @@ export const investigation = z.object({
     timeline: z.array(z.object({evidence_id: z.string(), time_unix_nano: z.number(), type: z.string()}))
   })
 });
+
+export const graph = z.object({
+  trace, graph: z.object({
+    spans: z.array(z.object({
+      span_id: z.string(), parent_span_id: z.string().optional(), operation: z.string(),
+      kind: z.string(), service_name: z.string(), status: z.string(), start_time_unix_nano: z.number(), end_time_unix_nano: z.number()
+    })),
+    warnings: z.array(z.object({code:z.string(), span_id:z.string(), referenced_span_id:z.string()})),
+    links: z.array(z.object({
+      source_span_id:z.string(), target_in_graph:z.boolean(), target:z.object({trace_id:z.string(),span_id:z.string()})
+    }))
+  })
+});
+export const log = z.object({event_id:z.string(),service_name:z.string(),time_ns:z.number(),envelope:z.object({body:z.unknown()})});
+export const traceID = /^[0-9a-f]{32}$/;

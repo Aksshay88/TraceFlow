@@ -353,6 +353,15 @@
             "$ref": "#/components/parameters/TraceID"
           },
           {
+            "name": "span_id",
+            "description": "Restrict results to this span within the trace.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+            },
+            "in": "query"
+          },
+          {
             "$ref": "#/components/parameters/StartTime"
           },
           {
@@ -778,6 +787,173 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/releases": {
+      "get": {
+        "operationId": "listServiceVersions",
+        "summary": "List observed server-span service versions",
+        "description": "Defaults to the last 24 hours. Maximum window is seven days. Only server spans with a string service.version resource attribute are counted. Results over 1000 rows return a query limit error.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceVersion"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          }
+        ]
+      }
+    },
+    "/api/v1/releases/compare": {
+      "get": {
+        "operationId": "compareReleases",
+        "summary": "Compare per-version server endpoint samples",
+        "description": "Defaults to the last 24 hours. Maximum window is seven days. Only server spans with a string service.version resource attribute are counted. Results over 1000 rows return a query limit error.",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EndpointSample"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The query service is unready or at capacity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The query deadline expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StartTime"
+          },
+          {
+            "$ref": "#/components/parameters/EndTime"
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "in": "query",
+            "name": "baseline",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "in": "query",
+            "name": "candidate",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ]
       }
     }
   },
@@ -1814,6 +1990,59 @@
           "timeline",
           "recommended_actions",
           "limitations"
+        ]
+      },
+      "ServiceVersion": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "version"
+        ]
+      },
+      "EndpointSample": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "span_id": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "p95_ms": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "version",
+          "endpoint",
+          "trace_id",
+          "span_id",
+          "requests",
+          "errors",
+          "p95_ms"
         ]
       }
     }

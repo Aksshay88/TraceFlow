@@ -10,7 +10,19 @@ export const page = <T extends z.ZodType>(item: T) => z.object({
   items: z.array(item), next_cursor: z.string().optional()
 });
 export async function api<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
-  const response = await fetch(origin + path, { ...init, cache: "no-store", signal: AbortSignal.timeout(8000) });
+  const headers = new Headers(init?.headers);
+  const token = process.env.TRACEFLOW_API_TOKEN;
+  if (token) {
+    const destination = new URL(origin + path);
+    if (destination.protocol !== "https:" || destination.origin !== new URL(origin).origin) {
+      throw new Error("Protected API access requires the configured HTTPS origin");
+    }
+    headers.set("Authorization", "Bearer " + token);
+  }
+  const response = await fetch(origin + path, {
+    ...init, headers, redirect: token ? "error" : init?.redirect,
+    cache: "no-store", signal: AbortSignal.timeout(8000)
+  });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const parsed = z.object({error: z.object({message: z.string()})}).safeParse(body);
